@@ -1,8 +1,9 @@
 // Общие функции: отрисовка схемы зала, подсказки и запросы к API.
 import type { Decor, LiveMessage, Restaurant, Table, TableState, TableStatus } from '../shared/types.js';
+import { dayMonth, lang, t as tr, tn } from './i18n.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-export const STATE_LABEL: Record<TableState, string> = { free: 'Свободен', booked: 'Забронирован', seated: 'Гости за столом' };
+export const STATE_LABEL: Record<TableState, string> = { free: tr('state.free'), booked: tr('state.booked'), seated: tr('state.seated') };
 const STATE_COLOR: Record<TableState, string> = { free: 'var(--free-2)', booked: 'var(--booked)', seated: 'var(--seated)' };
 
 type Attrs = Record<string, string | number>;
@@ -14,8 +15,34 @@ function el(name: string, attrs: Attrs = {}, parent?: Element): SVGElement {
   return node;
 }
 
+// ---------- названия и вместимость мест ----------
+/** «Соруу 1», «Пирс» — или «Стол S1», если названия нет. */
+export function tableName(t: Table): string {
+  return t.name || tr('table', { id: t.id });
+}
+/** Вместимость коротко: «10 мест», «4–6 мест», «договорное». */
+export function seatsText(t: Table): string {
+  if (t.negotiable) return tr('seats.negotiable');
+  if (t.minSeats) return tn('n.seatsRange', t.seats, { min: t.minSeats });
+  return tn('n.seats', t.seats);
+}
+/** Вместимость для панели брони: «до 10 гостей», «от 4 до 6 гостей», «по договорённости». */
+export function guestsText(t: Table): string {
+  if (t.negotiable) return tr('guests.negotiable');
+  if (t.minSeats) return tn('n.guestsRange', t.seats, { min: t.minSeats });
+  return tn('n.upToGuests', t.seats);
+}
+/** Гостей в брони коротко; 0 — у договорных мест. */
+export function guestsShort(n: number): string {
+  return n > 0 ? tn('n.guestsShort', n) : tr('guests.byArrangement');
+}
+export function minGuests(t: Table): number {
+  return Math.min(t.minSeats || 1, t.seats);
+}
+
 // Стулья вокруг стола.
 function drawChairs(g: Element, t: Table): void {
+  if (t.chairs === false) return;
   const n = t.seats;
   if (t.shape === 'round') {
     for (let i = 0; i < n; i++) {
@@ -78,7 +105,7 @@ export function renderHall(container: HTMLElement, restaurant: Restaurant, opts:
   const stateById = Object.fromEntries((opts.states || []).map((s) => [s.id, s]));
   container.innerHTML = '';
   container.classList.add('hall');
-  const svg = el('svg', { viewBox: '-14 -14 828 548', role: 'img', 'aria-label': `Схема зала ${restaurant.name}` });
+  const svg = el('svg', { viewBox: '-14 -14 828 548', role: 'img', 'aria-label': tr('hall.aria', { name: restaurant.name }) });
   container.appendChild(svg);
   const tip = document.createElement('div');
   tip.className = 'tip';
@@ -106,7 +133,7 @@ export function renderHall(container: HTMLElement, restaurant: Restaurant, opts:
       class: cls.join(' '),
       tabindex: onSelect ? 0 : -1,
       role: 'button',
-      'aria-label': `Стол ${t.id}, ${t.seats} мест, ${STATE_LABEL[s.state]}`,
+      'aria-label': `${tableName(t)}, ${seatsText(t)}, ${STATE_LABEL[s.state]}`,
     }, svg);
 
     drawChairs(g, t);
@@ -119,10 +146,10 @@ export function renderHall(container: HTMLElement, restaurant: Restaurant, opts:
     }
     const small = t.shape === 'round' && t.r < 30;
     const label = el('text', { class: 'tid', x: t.x, y: t.y + (small ? 5 : -1), 'text-anchor': 'middle' }, g);
-    label.textContent = t.id;
+    label.textContent = t.name || t.id;
     if (!small) {
       const seats = el('text', { class: 'seats', x: t.x, y: t.y + 15, 'text-anchor': 'middle' }, g);
-      seats.textContent = `${t.seats} ${plural(t.seats, 'место', 'места', 'мест')}`;
+      seats.textContent = seatsText(t);
     }
 
     // подсказка при наведении
@@ -137,14 +164,14 @@ export function renderHall(container: HTMLElement, restaurant: Restaurant, opts:
         const ms = parseSeatedMs(s.seatedAt, undefined, s.bookedFrom ?? undefined);
         if (ms) {
           const stats = getSeatingStats(ms);
-          stExtra = ` · сели в ${stats.seatedTimeStr} (${stats.elapsedFormatted})`;
+          stExtra = tr('tip.seatedAt', { time: stats.seatedTimeStr, elapsed: stats.elapsedFormatted });
         } else if (s.bookedFrom) {
-          stExtra = ` с ${s.bookedFrom}`;
+          stExtra = tr('tip.from', { time: s.bookedFrom });
         }
       } else if (s.state !== 'free' && s.bookedFrom) {
-        stExtra = ` с ${s.bookedFrom}`;
+        stExtra = tr('tip.from', { time: s.bookedFrom });
       }
-      let html = `<b>Стол ${t.id}</b> · ${t.seats} ${plural(t.seats, 'место', 'места', 'мест')} · ${t.zone}<br>
+      let html = `<b>${escapeHtml(tableName(t))}</b> · ${seatsText(t)} · ${escapeHtml(t.zone)}<br>
         <span class="st"><i style="background:${STATE_COLOR[s.state]}"></i>${STATE_LABEL[s.state]}${stExtra}</span>`;
       const extra = opts.tipExtra && opts.tipExtra(t, s);
       if (extra) html += `<br><span class="st">${extra}</span>`;
@@ -197,12 +224,8 @@ export function getSeatingStats(seatedMs: number): {
   const seatedDate = new Date(seatedMs);
   const seatedTimeStr = `${pad(seatedDate.getHours())}:${pad(seatedDate.getMinutes())}`;
 
-  let elapsedFormatted = '';
-  if (hours > 0) {
-    elapsedFormatted = `${hours} ч ${mins} мин`;
-  } else {
-    elapsedFormatted = `${mins} мин`;
-  }
+  const dur = (m: number) => (m >= 60 ? tr('dur.hm', { h: Math.floor(m / 60), m: m % 60 }) : tr('dur.m', { m }));
+  const elapsedFormatted = dur(totalMin);
 
   const timerDigits = hours > 0
     ? `${pad(hours)}:${pad(mins)}:${pad(secs)}`
@@ -215,11 +238,9 @@ export function getSeatingStats(seatedMs: number): {
 
   let remainingText = '';
   if (isOverLimit) {
-    const overMin = totalMin - limitMinutes;
-    remainingText = `Превышение на ${overMin >= 60 ? `${Math.floor(overMin / 60)} ч ${overMin % 60} мин` : `${overMin} мин`}`;
+    remainingText = tr('timer.over', { d: dur(totalMin - limitMinutes) });
   } else {
-    const remMin = limitMinutes - totalMin;
-    remainingText = `Осталось ~${remMin >= 60 ? `${Math.floor(remMin / 60)} ч ${remMin % 60} мин` : `${remMin} мин`}`;
+    remainingText = tr('timer.left', { d: dur(limitMinutes - totalMin) });
   }
 
   return {
@@ -237,7 +258,7 @@ export function getSeatingStats(seatedMs: number): {
 export async function api<T>(url: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(url, {
     method: options.method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Lang': lang },
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -246,7 +267,7 @@ export async function api<T>(url: string, options: { method?: string; body?: unk
     location.href = '/login';
     return new Promise<T>(() => {}); // страница уходит, дальше не продолжаем
   }
-  if (!res.ok) throw new Error(data.error || 'Ошибка запроса');
+  if (!res.ok) throw new Error(data.error || tr('err.request'));
   return data as T;
 }
 
@@ -275,10 +296,11 @@ export function pad(n: number): string { return String(n).padStart(2, '0'); }
 export function todayStr(d = new Date()): string { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 function parseDate(s: string): Date { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
 export function formatDate(s: string): string {
-  if (s === todayStr()) return 'Сегодня';
+  if (s === todayStr()) return tr('date.today');
   const tm = new Date(); tm.setDate(tm.getDate() + 1);
-  if (s === todayStr(tm)) return 'Завтра';
-  return parseDate(s).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  if (s === todayStr(tm)) return tr('date.tomorrow');
+  const d = parseDate(s);
+  return dayMonth(d.getDate(), d.getMonth());
 }
 const HTML_ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export function escapeHtml(s: unknown): string {

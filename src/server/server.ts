@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { restaurants } from './restaurants.js';
+import { langOf, localizeBooking, localizeRestaurant, msg, WALKIN_NAME, type Lang } from './i18n.js';
 import type { Booking, BookingStatus, TableStatus } from '../shared/types.js';
 
 type Req = http.IncomingMessage;
@@ -75,12 +76,12 @@ function seedDemo(): Booking[] {
     };
   };
   return [
-    mk('sakura', 'S3', now.time, 'Анна', 3, 'seated', 25),
-    mk('sakura', 'S6', now.time, 'Гости без брони', 2, 'seated', 50),
-    mk('sakura', 'S8', now.time, 'Гости без брони', 2, 'seated', 85),
-    mk('sakura', 'S1', soon, 'Илья', 2, 'booked'),
-    mk('sakura', 'S5', soon, 'Марина', 5, 'booked'),
-    mk('sakura', 'S10', soon, 'Корпоратив ООО «Ромашка»', 6, 'booked'),
+    mk('sakura', 'S3', now.time, 'Анна', 5, 'seated', 25),
+    mk('sakura', 'T9', now.time, 'Гости без брони', 8, 'seated', 50),
+    mk('sakura', 'K2', now.time, 'Гости без брони', 6, 'seated', 85),
+    mk('sakura', 'S1', soon, 'Илья', 4, 'booked'),
+    mk('sakura', 'K4', soon, 'Марина', 9, 'booked'),
+    mk('sakura', 'B', soon, 'Корпоратив ООО «Ромашка»', 30, 'booked'),
   ];
 }
 
@@ -243,11 +244,11 @@ function serveStatic(req: Req, res: Res, pathname: string): void {
 }
 
 // ---------- проверка входных данных ----------
-function validSlot(date: string, time: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return 'Неверная дата или время';
+function validSlot(lang: Lang, date: string, time: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return msg(lang, 'badSlot');
   const h = Number(time.slice(0, 2));
   if (h < OPEN_HOUR || h > CLOSE_HOUR - BOOKING_HOURS) {
-    return `Бронь доступна с ${OPEN_HOUR}:00 до ${CLOSE_HOUR - BOOKING_HOURS}:00`;
+    return msg(lang, 'slotRange', { from: OPEN_HOUR, to: CLOSE_HOUR - BOOKING_HOURS });
   }
   return null;
 }
@@ -256,27 +257,28 @@ function validSlot(date: string, time: string): string | null {
 async function api(req: Req, res: Res, url: URL): Promise<void> {
   const p = url.pathname;
   const q = url.searchParams;
+  const lang = langOf(req, url);
 
   // Маршруты панели заведения — только после входа.
   const adminOnly =
     (req.method === 'GET' && p === '/api/bookings') ||
     (req.method === 'PATCH' && p.startsWith('/api/bookings/')) ||
     (req.method === 'POST' && p === '/api/walkin');
-  if (adminOnly && !isAdmin(req)) return sendJson(res, 401, { error: 'Нужно войти в панель заведения' });
+  if (adminOnly && !isAdmin(req)) return sendJson(res, 401, { error: msg(lang, 'loginRequired') });
 
   if (req.method === 'POST' && p === '/api/login') {
-    if (!ADMIN_PASSWORD) return sendJson(res, 503, { error: 'Пароль панели не задан на сервере (ADMIN_PASSWORD)' });
+    if (!ADMIN_PASSWORD) return sendJson(res, 503, { error: msg(lang, 'noPassword') });
     const ip = clientIp(req);
     const fails = loginFails.get(ip);
     if (fails && fails.count >= MAX_TRIES && fails.until > Date.now()) {
       const min = Math.ceil((fails.until - Date.now()) / 60000);
-      return sendJson(res, 429, { error: `Слишком много попыток. Попробуйте через ${min} мин.` });
+      return sendJson(res, 429, { error: msg(lang, 'tooManyTries', { min }) });
     }
     const password = str((await readBody(req)).password);
     if (!safeEqual(password, ADMIN_PASSWORD)) {
       const count = fails && fails.until > Date.now() ? fails.count + 1 : 1;
       loginFails.set(ip, { count, until: Date.now() + LOCK_MS });
-      return sendJson(res, 401, { error: 'Неверный пароль' });
+      return sendJson(res, 401, { error: msg(lang, 'wrongPassword') });
     }
     loginFails.delete(ip);
     const exp = String(Date.now() + SESSION_DAYS * 24 * 3600 * 1000);
@@ -291,7 +293,7 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
 
   if (req.method === 'GET' && p === '/api/restaurants') {
     return sendJson(res, 200, {
-      restaurants,
+      restaurants: restaurants.map((r) => localizeRestaurant(r, lang)),
       config: { bookingHours: BOOKING_HOURS, openHour: OPEN_HOUR, closeHour: CLOSE_HOUR },
     });
   }
@@ -301,7 +303,7 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     const date = q.get('date') || now.date;
     const time = q.get('time') || now.time;
     const states = tableStates(q.get('restaurant'), date, time);
-    if (!states) return sendJson(res, 404, { error: 'Заведение не найдено' });
+    if (!states) return sendJson(res, 404, { error: msg(lang, 'venueNotFound') });
     return sendJson(res, 200, { date, time, tables: states });
   }
 
@@ -329,17 +331,20 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     const phone = str(body.phone).trim();
     const r = restaurants.find((x) => x.id === restaurantId);
     const t = r && r.tables.find((x) => x.id === tableId);
-    if (!t) return sendJson(res, 400, { error: 'Стол не найден' });
-    const slotErr = validSlot(date, time);
+    if (!t) return sendJson(res, 400, { error: msg(lang, 'tableNotFound') });
+    // пирс и помещение — только по телефону администратора
+    if (t.negotiable) return sendJson(res, 400, { error: msg(lang, 'byPhone') });
+    const slotErr = validSlot(lang, date, time);
     if (slotErr) return sendJson(res, 400, { error: slotErr });
-    if (toMs(date, time) < Date.now() - 15 * 60 * 1000) return sendJson(res, 400, { error: 'Это время уже прошло' });
-    if (!name) return sendJson(res, 400, { error: 'Укажите имя' });
-    if (!/^[\d+\-\s()]{6,20}$/.test(phone)) return sendJson(res, 400, { error: 'Укажите телефон' });
+    if (toMs(date, time) < Date.now() - 15 * 60 * 1000) return sendJson(res, 400, { error: msg(lang, 'timePassed') });
+    if (!name) return sendJson(res, 400, { error: msg(lang, 'nameRequired') });
+    if (!/^[\d+\-\s()]{6,20}$/.test(phone)) return sendJson(res, 400, { error: msg(lang, 'phoneRequired') });
     const g = Number(body.guests) || 1;
-    if (g > t.seats) return sendJson(res, 400, { error: `Этот стол рассчитан максимум на ${t.seats} чел.` });
+    if (g > t.seats) return sendJson(res, 400, { error: msg(lang, 'maxSeats', { n: t.seats }) });
+    if (t.minSeats && g < t.minSeats) return sendJson(res, 400, { error: msg(lang, 'minSeats', { n: t.minSeats }) });
 
     const state = tableStates(restaurantId, date, time)?.find((s) => s.id === tableId);
-    if (state?.state !== 'free') return sendJson(res, 409, { error: 'Этот стол уже занят на выбранное время' });
+    if (state?.state !== 'free') return sendJson(res, 409, { error: msg(lang, 'tableTaken') });
 
     const booking: Booking = {
       id: newId(),
@@ -356,7 +361,7 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     bookings.push(booking);
     save();
     broadcast(restaurantId);
-    return sendJson(res, 201, { booking });
+    return sendJson(res, 201, { booking: localizeBooking(booking, lang) });
   }
 
   // Панель хостес: список броней за день
@@ -365,17 +370,17 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     const list = bookings
       .filter((b) => b.restaurantId === q.get('restaurant') && b.date === date)
       .sort((a, b) => a.time.localeCompare(b.time));
-    return sendJson(res, 200, { bookings: list });
+    return sendJson(res, 200, { bookings: list.map((b) => localizeBooking(b, lang)) });
   }
 
   // Панель хостес: смена статуса брони (seated / done / cancelled)
   const m = p.match(/^\/api\/bookings\/([\w-]+)$/);
   if (req.method === 'PATCH' && m) {
     const b = bookings.find((x) => x.id === m[1]);
-    if (!b) return sendJson(res, 404, { error: 'Бронь не найдена' });
+    if (!b) return sendJson(res, 404, { error: msg(lang, 'bookingNotFound') });
     const status = str((await readBody(req)).status);
     if (status !== 'seated' && status !== 'done' && status !== 'cancelled') {
-      return sendJson(res, 400, { error: 'Неверный статус' });
+      return sendJson(res, 400, { error: msg(lang, 'badStatus') });
     }
     if (status === 'seated' && b.status !== 'seated') {
       b.seatedAt = new Date().toISOString();
@@ -383,7 +388,7 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     b.status = status;
     save();
     broadcast(b.restaurantId);
-    return sendJson(res, 200, { booking: b });
+    return sendJson(res, 200, { booking: localizeBooking(b, lang) });
   }
 
   // Панель хостес: посадить гостей без брони (walk-in)
@@ -392,10 +397,10 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     const restaurantId = str(body.restaurantId);
     const tableId = str(body.tableId);
     const r = restaurants.find((x) => x.id === restaurantId);
-    if (!r || !r.tables.find((x) => x.id === tableId)) return sendJson(res, 400, { error: 'Стол не найден' });
+    if (!r || !r.tables.find((x) => x.id === tableId)) return sendJson(res, 400, { error: msg(lang, 'tableNotFound') });
     const now = nowParts();
     const state = tableStates(restaurantId, now.date, now.time)?.find((s) => s.id === tableId);
-    if (state?.state !== 'free') return sendJson(res, 409, { error: 'Стол сейчас не свободен' });
+    if (state?.state !== 'free') return sendJson(res, 409, { error: msg(lang, 'tableNotFreeNow') });
     const nowIso = new Date().toISOString();
     const booking: Booking = {
       id: newId(),
@@ -403,7 +408,7 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
       tableId,
       date: now.date,
       time: now.time,
-      name: 'Гости без брони',
+      name: WALKIN_NAME,
       phone: '',
       guests: Number(body.guests) || 1,
       status: 'seated',
@@ -413,10 +418,10 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     bookings.push(booking);
     save();
     broadcast(restaurantId);
-    return sendJson(res, 201, { booking });
+    return sendJson(res, 201, { booking: localizeBooking(booking, lang) });
   }
 
-  return sendJson(res, 404, { error: 'Не найдено' });
+  return sendJson(res, 404, { error: msg(lang, 'notFound') });
 }
 
 process.on('uncaughtException', (err) => {
@@ -431,7 +436,7 @@ http
       serveStatic(req, res, url.pathname);
     } catch (e) {
       console.error(e);
-      sendJson(res, 500, { error: 'Ошибка сервера' });
+      sendJson(res, 500, { error: msg(langOf(req, url), 'serverError') });
     }
   })
   .listen(PORT, () => {

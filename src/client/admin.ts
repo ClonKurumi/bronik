@@ -3,17 +3,23 @@ import type {
   Booking, BookingsResponse, BookingStatus, Restaurant, RestaurantsResponse, TablesResponse, TableStatus,
 } from '../shared/types.js';
 import {
-  $, STATE_LABEL, api, escapeHtml, getSeatingStats, onLiveUpdate, parseSeatedMs, plural, renderHall, toast, todayStr,
+  $, STATE_LABEL, api, escapeHtml, getSeatingStats, guestsShort, minGuests, onLiveUpdate, pad, parseSeatedMs, renderHall, seatsText, tableName,
+  toast, todayStr,
 } from './hall.js';
+import { applyI18n, dayMonth, t as tr, tl, tn } from './i18n.js';
+
+applyI18n();
 
 type Tab = 'all' | 'booked' | 'seated' | 'closed';
 
-const STATUS: Record<BookingStatus, string> = { booked: 'Ожидается', seated: 'За столом', done: 'Ушли', cancelled: 'Отменена' };
+const STATUS: Record<BookingStatus, string> = {
+  booked: tr('status.booked'), seated: tr('status.seated'), done: tr('status.done'), cancelled: tr('status.cancelled'),
+};
 const TABS: [Tab, string][] = [
-  ['all', 'Все'],
-  ['booked', 'Ждём'],
-  ['seated', 'Сидят'],
-  ['closed', 'Закрыты'],
+  ['all', tr('tab.all')],
+  ['booked', tr('tab.booked')],
+  ['seated', tr('tab.seated')],
+  ['closed', tr('tab.closed')],
 ];
 let current!: Restaurant; // задаётся в init
 let states: TableStatus[] = [];
@@ -29,8 +35,9 @@ $('logout').onclick = async () => {
 
 function tick(): void {
   const d = new Date();
-  $('clock').innerHTML = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) +
-    `<small>${d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</small>`;
+  const weekday = tl('weekdays')[(d.getDay() + 6) % 7];
+  $('clock').innerHTML = `${pad(d.getHours())}:${pad(d.getMinutes())}` +
+    `<small>${weekday}, ${dayMonth(d.getDate(), d.getMonth())}</small>`;
 }
 
 async function load(): Promise<void> {
@@ -53,11 +60,11 @@ function draw(): void {
       if (s.state === 'seated') {
         const ms = parseSeatedMs((b && b.seatedAt) || s.seatedAt, b ? b.date : undefined, b ? b.time : undefined);
         const stats = ms ? getSeatingStats(ms) : null;
-        const timeInfo = stats ? `⏱️ Сели в ${stats.seatedTimeStr} (сидят ${stats.elapsedFormatted})` : '';
-        const guestInfo = b ? `${escapeHtml(b.name)} · ${b.guests} гост.` : '';
+        const timeInfo = stats ? tr('admin.tipSeated', { time: stats.seatedTimeStr, elapsed: stats.elapsedFormatted }) : '';
+        const guestInfo = b ? `${escapeHtml(b.name)} · ${guestsShort(b.guests)}` : '';
         return [guestInfo, timeInfo].filter(Boolean).join('<br>');
       }
-      return b ? `${escapeHtml(b.name)} · ${b.guests} гост.` : '';
+      return b ? `${escapeHtml(b.name)} · ${guestsShort(b.guests)}` : '';
     },
     onSelect: (t) => { selectedId = t.id; draw(); },
   });
@@ -92,24 +99,24 @@ function renderPanel(): void {
   const t = current.tables.find((x) => x.id === selectedId);
   const s = t && states.find((x) => x.id === t.id);
   if (!t || !s) {
-    p.innerHTML = `<h3>Стол не выбран</h3>
-      <p class="muted" style="margin:6px 0 0;font-size:14px">Нажмите на стол на схеме, чтобы посадить гостей, отметить приход или освободить стол.</p>`;
+    p.innerHTML = `<h3>${tr('admin.noTable')}</h3>
+      <p class="muted" style="margin:6px 0 0;font-size:14px">${tr('admin.noTableText')}</p>`;
     return;
   }
   const b = bookings.find((x) => x.id === s.bookingId);
   let html = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <h3>Стол ${t.id}</h3>
+      <h3>${escapeHtml(tableName(t))}</h3>
       <span class="st-badge ${s.state}">${STATE_LABEL[s.state]}</span>
     </div>
-    <div class="muted" style="font-size:14px;margin-top:2px">${escapeHtml(t.zone)} · ${t.seats} ${plural(t.seats, 'место', 'места', 'мест')}</div>`;
+    <div class="muted" style="font-size:14px;margin-top:2px">${escapeHtml(t.zone)} · ${seatsText(t)}</div>`;
 
   // Карточка гостя
   if (b) {
     html += `<div class="guest">
       <div class="av">${escapeHtml(initials(b.name))}</div>
       <div><b>${escapeHtml(b.name)}</b>
-      <small>${b.time} · ${b.guests} гост.${b.phone ? ' · ' + escapeHtml(b.phone) : ''}</small></div></div>`;
+      <small>${b.time} · ${guestsShort(b.guests)}${b.phone ? ' · ' + escapeHtml(b.phone) : ''}</small></div></div>`;
   } else {
     html += '<div style="height:14px"></div>';
   }
@@ -127,14 +134,14 @@ function renderPanel(): void {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
           </div>
           <div>
-            <div class="st-timer-title">Отсчёт времени</div>
-            <div class="st-timer-seated-at">Сели в <b>${stats.seatedTimeStr}</b></div>
+            <div class="st-timer-title">${tr('admin.timer')}</div>
+            <div class="st-timer-seated-at">${tr('admin.seatedAt')} <b>${stats.seatedTimeStr}</b></div>
           </div>
         </div>
 
         <div class="st-timer-body">
           <span class="st-timer-val ${stats.isOverLimit ? 'danger' : stats.isWarning ? 'warn' : ''}" id="liveTimerVal">${stats.timerDigits}</span>
-          <span class="st-timer-label">время за столом</span>
+          <span class="st-timer-label">${tr('admin.atTable')}</span>
         </div>
 
         <div class="st-progress">
@@ -142,7 +149,7 @@ function renderPanel(): void {
             <div class="st-progress-fill ${stats.isOverLimit ? 'danger' : stats.isWarning ? 'warn' : ''}" id="liveProgressFill" style="width: ${stats.progressPct}%"></div>
           </div>
           <div class="st-progress-info">
-            <span>Лимит: 2 часа</span>
+            <span>${tr('admin.limit')}</span>
             <b id="liveRemaining" class="${stats.isOverLimit ? 'text-danger' : stats.isWarning ? 'text-warn' : ''}">${stats.remainingText}</b>
           </div>
         </div>
@@ -174,24 +181,24 @@ function renderPanel(): void {
     html += `
       <div class="actions-row">
         <div class="stepper" style="flex:0 0 auto">
-          <button type="button" id="wMinus">−</button><output id="wCount" style="min-width:64px">2 гост.</output><button type="button" id="wPlus">+</button>
+          <button type="button" id="wMinus">−</button><output id="wCount" style="min-width:64px"></output><button type="button" id="wPlus">+</button>
         </div>
-        <button class="btn blue" id="walkin">Посадить</button>
+        <button class="btn blue" id="walkin">${tr('admin.seat')}</button>
       </div>`;
   } else if (b && s.state === 'booked') {
-    html += `<button class="btn blue" data-act="seated" data-id="${b.id}">Гости пришли</button>
-             <button class="btn soft-red" data-act="cancelled" data-id="${b.id}">Отменить бронь</button>`;
+    html += `<button class="btn blue" data-act="seated" data-id="${b.id}">${tr('admin.arrived')}</button>
+             <button class="btn soft-red" data-act="cancelled" data-id="${b.id}">${tr('admin.cancel')}</button>`;
   } else if (b) {
-    html += `<button class="btn" data-act="done" data-id="${b.id}">Освободить стол</button>`;
+    html += `<button class="btn" data-act="done" data-id="${b.id}">${tr('admin.free')}</button>`;
   }
   html += '</div><p class="error" id="err" style="margin-top:10px"></p>';
   p.innerHTML = html;
 
   if (s.state === 'free') {
-    let w = Math.min(2, t.seats);
+    let w = Math.max(minGuests(t), Math.min(2, t.seats));
     const upd = () => {
-      $('wCount').textContent = `${w} гост.`;
-      $<HTMLButtonElement>('wMinus').disabled = w <= 1;
+      $('wCount').textContent = tn('n.guestsShort', w);
+      $<HTMLButtonElement>('wMinus').disabled = w <= minGuests(t);
       $<HTMLButtonElement>('wPlus').disabled = w >= t.seats;
     };
     upd();
@@ -199,9 +206,15 @@ function renderPanel(): void {
     $('wPlus').onclick = () => { w++; upd(); };
     $('walkin').onclick = () => run(() => api('/api/walkin', {
       method: 'POST', body: { restaurantId: current.id, tableId: t.id, guests: w },
-    }), 'Гости посажены');
+    }), tr('toast.seatedWalkin'));
   }
   p.querySelectorAll<HTMLButtonElement>('[data-act]').forEach(bindAction);
+}
+
+/** Название места по id; для броней на удалённые столы — «Стол {id}». */
+function placeName(id: string): string {
+  const t = current.tables.find((x) => x.id === id);
+  return t ? tableName(t) : tr('table', { id });
 }
 
 function inTab(b: Booking, k: Tab): boolean {
@@ -219,14 +232,14 @@ function renderList(): void {
 
   const list = bookings.filter((b) => inTab(b, tab));
   const ul = $('list');
-  if (!list.length) { ul.innerHTML = '<li class="empty">Здесь пока пусто</li>'; return; }
+  if (!list.length) { ul.innerHTML = `<li class="empty">${tr('admin.empty')}</li>`; return; }
   ul.innerHTML = list.map((b) => {
     let seatedBadge = '';
     if (b.status === 'seated') {
       const ms = parseSeatedMs(b.seatedAt, b.date, b.time);
       if (ms) {
         const stats = getSeatingStats(ms);
-        seatedBadge = `<div class="seated-chip">⏱️ Сели в ${stats.seatedTimeStr} · ${stats.elapsedFormatted}</div>`;
+        seatedBadge = `<div class="seated-chip">${tr('admin.chipSeated', { time: stats.seatedTimeStr, elapsed: stats.elapsedFormatted })}</div>`;
       }
     }
     return `
@@ -234,7 +247,7 @@ function renderList(): void {
       <span class="time">${b.time}</span>
       <span class="who">
         <b>${escapeHtml(b.name)}</b>
-        <small>Стол ${b.tableId} · ${b.guests} гост.</small>
+        <small>${escapeHtml(placeName(b.tableId))} · ${guestsShort(b.guests)}</small>
         ${seatedBadge}
       </span>
       <span class="st-badge ${b.status}">${STATUS[b.status]}</span>
@@ -245,7 +258,7 @@ function renderList(): void {
   });
 }
 
-const ACT_MSG: Record<string, string> = { seated: 'Гости за столом', done: 'Стол свободен', cancelled: 'Бронь отменена' };
+const ACT_MSG: Record<string, string> = { seated: tr('toast.seated'), done: tr('toast.done'), cancelled: tr('toast.cancelled') };
 function bindAction(btn: HTMLButtonElement): void {
   const act = btn.dataset.act ?? '';
   btn.onclick = () => run(

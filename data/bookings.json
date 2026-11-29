@@ -96,5 +96,41 @@
     "status": "done",
     "createdAt": "2026-10-29T08:34:00.615Z",
     "seatedAt": "2026-10-29T08:34:00.615Z"
+  },
+  {
+    "id": "7e16f367",
+    "restaurantId": "sakura",
+    "tableId": "S4",
+    "date": "2026-11-05",
+    "time": "19:00",
+    "name": "Додик",
+    "phone": "88005553535",
+    "guests": 4,
+    "status": "booked",
+    "createdAt": "2026-11-05T06:20:35.488Z"
+  },
+  {
+    "id": "f42bb2a7",
+    "restaurantId": "sakura",
+    "tableId": "S10",
+    "date": "2026-11-05",
+    "time": "19:00",
+    "name": "Даут Жирный",
+    "phone": "22222222222222222",
+    "guests": 6,
+    "status": "booked",
+    "createdAt": "2026-11-05T06:21:08.898Z"
+  },
+  {
+    "id": "39e3b55e",
+    "restaurantId": "sakura",
+    "tableId": "S3",
+    "date": "2026-11-05",
+    "time": "19:15",
+    "name": "Ramil",
+    "phone": "100100100",
+    "guests": 3,
+    "status": "booked",
+    "createdAt": "2026-11-05T08:47:44.178Z"
   }
 ]

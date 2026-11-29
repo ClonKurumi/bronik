@@ -982,3 +982,49 @@ body { overflow-x: hidden; }
 .login-card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 .login-back { font-size: 13px; color: var(--muted); text-align: center; text-decoration: none; }
 .login-back:hover { color: var(--ink); }
+
+/* ============ Выбор языка ============ */
+.lang-select {
+  height: 36px; padding: 0 30px 0 12px; border-radius: 99px; cursor: pointer;
+  font: 600 13px var(--font); color: var(--ink);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23847c70' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center;
+  border: 1.5px solid var(--line-2);
+  -webkit-appearance: none; appearance: none;
+}
+.lang-select:hover { background-color: var(--surface-2); }
+.lang-select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.login-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* ============ Кыргызский ============ */
+/* В Unbounded нет букв ү, ө, ң, а в Manrope нет ң — для кыргызского берём шрифты с полной поддержкой. */
+:root:lang(ky) {
+  --font: 'Onest', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Montserrat', 'Onest', sans-serif;
+}
+:lang(ky) .hero h1 { font-weight: 800; letter-spacing: -0.03em; }
+
+/* ============ Телефоны администраторов (договорные места) ============ */
+.contacts {
+  display: grid; gap: 8px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.contacts p { margin: 0 0 2px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+.contact {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--line);
+  text-decoration: none; color: var(--ink);
+  transition: border-color 0.15s, transform 0.12s;
+}
+.contact:hover { border-color: var(--gold); transform: translateY(-1px); }
+.contact b { display: block; font-size: 15px; font-weight: 800; letter-spacing: 0.01em; }
+.contact small { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.contact-ic {
+  width: 34px; height: 34px; flex: none; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--gold-soft); color: var(--gold);
+}
+.contact-ic svg { width: 17px; height: 17px; }

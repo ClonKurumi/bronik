@@ -8,8 +8,17 @@ interface TableBase {
   id: string;
   x: number;
   y: number;
+  /** максимум гостей; при negotiable — просто верхний предел для проверки */
   seats: number;
   zone: string;
+  /** название на схеме и в брони («Соруу 1», «Пирс»); если нет — «Стол {id}» */
+  name?: string;
+  /** минимум гостей (соруу — от 4) */
+  minSeats?: number;
+  /** количество гостей договорное (пирс, банкетное помещение) */
+  negotiable?: boolean;
+  /** рисовать стулья вокруг (по умолчанию да) */
+  chairs?: boolean;
 }
 export interface RoundTable extends TableBase { shape: 'round'; r: number }
 export interface RectTable extends TableBase { shape: 'rect'; w: number; h: number }
@@ -24,6 +33,12 @@ export interface Decor {
   label?: string;
 }
 
+/** Телефон администратора — для мест с договорным количеством гостей. */
+export interface Contact {
+  name: string;
+  phone: string;
+}
+
 export interface Restaurant {
   id: string;
   name: string;
@@ -34,6 +49,7 @@ export interface Restaurant {
   hours: string;
   decor: Decor[];
   tables: Table[];
+  contacts?: Contact[];
 }
 
 export interface Booking {
