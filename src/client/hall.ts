@@ -39,11 +39,15 @@ export function guestsShort(n: number): string {
 export function minGuests(t: Table): number {
   return Math.min(t.minSeats || 1, t.seats);
 }
+/** Стоимость места («500 сом/день», «200 сом/ч») или пустая строка. */
+export function priceText(t: Table): string {
+  return t.price ? `${t.price} ${t.priceUnit || 'сом'}` : '';
+}
 
 // Стулья вокруг стола.
 function drawChairs(g: Element, t: Table): void {
   if (t.chairs === false) return;
-  const n = t.seats;
+  const n = Math.min(t.seats, 8);
   if (t.shape === 'round') {
     for (let i = 0; i < n; i++) {
       const a = (Math.PI * 2 * i) / n - Math.PI / 2;
@@ -105,16 +109,16 @@ export function renderHall(container: HTMLElement, restaurant: Restaurant, opts:
   const stateById = Object.fromEntries((opts.states || []).map((s) => [s.id, s]));
   container.innerHTML = '';
   container.classList.add('hall');
-  const svg = el('svg', { viewBox: '-14 -14 828 548', role: 'img', 'aria-label': tr('hall.aria', { name: restaurant.name }) });
+  const svg = el('svg', { viewBox: '-14 -14 2128 568', role: 'img', 'aria-label': tr('hall.aria', { name: restaurant.name }) });
   container.appendChild(svg);
   const tip = document.createElement('div');
   tip.className = 'tip';
   container.appendChild(tip);
 
   drawDefs(svg);
-  el('rect', { class: 'floor', x: 0, y: 0, width: 800, height: 520, rx: 16 }, svg);
-  el('rect', { class: 'floor-dots', x: 0, y: 0, width: 800, height: 520, rx: 16 }, svg);
-  el('rect', { class: 'wall', x: 0, y: 0, width: 800, height: 520, rx: 16 }, svg);
+  el('rect', { class: 'floor', x: 0, y: 0, width: 2100, height: 540, rx: 16 }, svg);
+  el('rect', { class: 'floor-dots', x: 0, y: 0, width: 2100, height: 540, rx: 16 }, svg);
+  el('rect', { class: 'wall', x: 0, y: 0, width: 2100, height: 540, rx: 16 }, svg);
   // окна и вход «прорезают» стену, поэтому рисуются поверх
   for (const d of restaurant.decor) drawDecor(svg, d);
 
@@ -155,7 +159,7 @@ export function renderHall(container: HTMLElement, restaurant: Restaurant, opts:
     // подсказка при наведении
     g.addEventListener('mouseenter', () => {
       const box = svg.getBoundingClientRect();
-      const k = box.width / 828;
+      const k = box.width / 2128;
       const top = t.shape === 'round' ? t.y - t.r - 14 : t.y - t.h / 2 - 18;
       tip.style.left = `${(t.x + 14) * k}px`;
       tip.style.top = `${(top + 14) * k}px`;
@@ -171,7 +175,8 @@ export function renderHall(container: HTMLElement, restaurant: Restaurant, opts:
       } else if (s.state !== 'free' && s.bookedFrom) {
         stExtra = tr('tip.from', { time: s.bookedFrom });
       }
-      let html = `<b>${escapeHtml(tableName(t))}</b> · ${seatsText(t)} · ${escapeHtml(t.zone)}<br>
+      const pStr = priceText(t);
+      let html = `<b>${escapeHtml(tableName(t))}</b> · ${seatsText(t)}${pStr ? ` · ${escapeHtml(pStr)}` : ''} · ${escapeHtml(t.zone)}<br>
         <span class="st"><i style="background:${STATE_COLOR[s.state]}"></i>${STATE_LABEL[s.state]}${stExtra}</span>`;
       const extra = opts.tipExtra && opts.tipExtra(t, s);
       if (extra) html += `<br><span class="st">${extra}</span>`;

@@ -246,8 +246,8 @@ a { color: inherit; }
 .legend .seated i { background: var(--seated); }
 
 /* ============ Схема зала (SVG) ============ */
-.hall { position: relative; }
-.hall svg { width: 100%; height: auto; display: block; }
+.hall { position: relative; overflow-x: auto; scrollbar-width: thin; }
+.hall svg { width: 100%; min-width: 1260px; height: auto; display: block; }
 .hall .floor { fill: var(--floor); }
 .hall .floor-dots { fill: url(#dots); }
 .hall .wall { fill: none; stroke: var(--wall); stroke-width: 6; }
@@ -268,7 +268,7 @@ a { color: inherit; }
 .table-el.seated .shape { fill: var(--seated); stroke: var(--seated-2); }
 .table-el.seated .chair { fill: var(--seated-soft); stroke: color-mix(in srgb, var(--seated) 40%, transparent); }
 .table-el text { pointer-events: none; fill: #fff; font-family: var(--font); }
-.table-el text.tid { font-weight: 800; font-size: 14px; }
+.table-el text.tid { font-weight: 800; font-size: 12.5px; }
 .table-el text.seats { font-weight: 600; font-size: 10.5px; opacity: 0.85; }
 .table-el.free text { fill: var(--free-text); }
 .table-el .ring { fill: none; stroke: var(--gold); stroke-width: 3.5; opacity: 0; transition: opacity 0.15s; }
@@ -969,7 +969,7 @@ body { overflow-x: hidden; }
   .side { position: static; padding: 18px; }
   /* схему на телефоне делаем крупнее и прокручиваем вбок */
   .hall-card .hall { overflow-x: auto; margin: 0 -12px; padding: 0 12px; scrollbar-width: thin; }
-  .hall-card .hall svg { min-width: 620px; }
+  .hall-card .hall svg { min-width: 1180px; }
   .meter { max-width: 120px; }
   .admin-head h1, .clock { font-size: 24px; }
 }

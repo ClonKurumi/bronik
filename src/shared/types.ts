@@ -19,6 +19,10 @@ interface TableBase {
   negotiable?: boolean;
   /** рисовать стулья вокруг (по умолчанию да) */
   chairs?: boolean;
+  /** стоимость (например, 500 или 200) */
+  price?: number;
+  /** единица стоимости ('сом/день' | 'сом/ч') */
+  priceUnit?: string;
 }
 export interface RoundTable extends TableBase { shape: 'round'; r: number }
 export interface RectTable extends TableBase { shape: 'rect'; w: number; h: number }

@@ -3,7 +3,7 @@ import type {
   Booking, BookingResponse, Config, Restaurant, RestaurantsResponse, Table, TablesResponse, TableStatus,
 } from '../shared/types.js';
 import {
-  $, api, escapeHtml, formatDate, guestsShort, guestsText, minGuests, onLiveUpdate, pad, renderHall, tableName, todayStr,
+  $, api, escapeHtml, formatDate, guestsShort, guestsText, minGuests, onLiveUpdate, pad, priceText, renderHall, tableName, todayStr,
 } from './hall.js';
 import { applyI18n, dayMonth, t as tr, tl, tn } from './i18n.js';
 
@@ -267,12 +267,13 @@ function renderPanel(): void {
   calMonth = dMonth - 1;
   calOpen = false;
 
+  const pStr = priceText(t);
   p.innerHTML = `
     <div class="sel-head">
       <div class="sel-badge">${t.id}</div>
       <div>
         <h3>${escapeHtml(tableName(t))}</h3>
-        <div class="muted" style="font-size:14px">${escapeHtml(t.zone)} · ${guestsText(t)}</div>
+        <div class="muted" style="font-size:14px">${escapeHtml(t.zone)} · ${guestsText(t)}${pStr ? ` · <b style="color:var(--ink)">${escapeHtml(pStr)}</b>` : ''}</div>
       </div>
     </div>
 

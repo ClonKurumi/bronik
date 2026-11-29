@@ -3,7 +3,7 @@ import type {
   Booking, BookingsResponse, BookingStatus, Restaurant, RestaurantsResponse, TablesResponse, TableStatus,
 } from '../shared/types.js';
 import {
-  $, STATE_LABEL, api, escapeHtml, getSeatingStats, guestsShort, minGuests, onLiveUpdate, pad, parseSeatedMs, renderHall, seatsText, tableName,
+  $, STATE_LABEL, api, escapeHtml, getSeatingStats, guestsShort, minGuests, onLiveUpdate, pad, parseSeatedMs, priceText, renderHall, seatsText, tableName,
   toast, todayStr,
 } from './hall.js';
 import { applyI18n, dayMonth, t as tr, tl, tn } from './i18n.js';
@@ -104,12 +104,13 @@ function renderPanel(): void {
     return;
   }
   const b = bookings.find((x) => x.id === s.bookingId);
+  const pStr = priceText(t);
   let html = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <h3>${escapeHtml(tableName(t))}</h3>
       <span class="st-badge ${s.state}">${STATE_LABEL[s.state]}</span>
     </div>
-    <div class="muted" style="font-size:14px;margin-top:2px">${escapeHtml(t.zone)} · ${seatsText(t)}</div>`;
+    <div class="muted" style="font-size:14px;margin-top:2px">${escapeHtml(t.zone)} · ${seatsText(t)}${pStr ? ` · <b style="color:var(--ink)">${escapeHtml(pStr)}</b>` : ''}</div>`;
 
   // Карточка гостя
   if (b) {
