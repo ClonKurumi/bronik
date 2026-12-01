@@ -554,9 +554,9 @@ function contactsHtml(): string {
   return `<div class="contacts">
     <p>${tr('neg.text')}</p>
     ${list.map((c) => `
-      <a class="contact" href="tel:${escapeHtml(c.phone.replace(/[^\d+]/g, ''))}">
-        <span class="contact-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span>
-        <span><b>${escapeHtml(c.phone)}</b><small>${escapeHtml(c.name)}</small></span>
+      <a class="contact" href="https://wa.me/${escapeHtml(c.phone.replace(/\D/g, ''))}" target="_blank" rel="noopener noreferrer">
+        <span class="contact-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+        <span><b>${escapeHtml(c.phone)}</b><small>${escapeHtml(c.name)} · WhatsApp</small></span>
       </a>`).join('')}
   </div>`;
 }
