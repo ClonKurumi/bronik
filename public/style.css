@@ -934,6 +934,21 @@ footer.foot .wrap { display: flex; justify-content: space-between; gap: 12px; fl
 .actions-row { display: flex; gap: 8px; }
 .actions-row > * { flex: 1; }
 
+.bookings-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.bookings-head h3 { margin: 0; }
+.date-filter {
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px;
+  padding: 5px 9px; font: 600 12.5px var(--font); color: var(--ink); cursor: pointer;
+}
+.date-filter:focus { outline: none; border-color: var(--gold); }
+.hist-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.hist-pills button {
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--muted);
+  border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  transition: all 0.12s;
+}
+.hist-pills button:hover { color: var(--ink); border-color: var(--line-2); }
+.hist-pills button.active { background: var(--gold); color: #2a1d05; border-color: var(--gold); }
 .tabs { display: flex; gap: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin: 14px 0 6px; }
 .tabs button { flex: 1; border: 0; background: none; border-radius: 9px; padding: 7px 6px; font-weight: 700; font-size: 13px; color: var(--muted); cursor: pointer; }
 .tabs button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }

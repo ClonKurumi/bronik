@@ -5,6 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { restaurants } from './restaurants.js';
+import {
+  getBookingById, initLocalStorage, insertBooking, isSupabaseEnabled, listActiveBookings, listBookingsByDate, updateBookingStatus,
+} from './db.js';
 import { langOf, localizeBooking, localizeRestaurant, msg, WALKIN_NAME, type Lang } from './i18n.js';
 import type { Booking, BookingStatus, TableStatus } from '../shared/types.js';
 
@@ -21,23 +24,10 @@ try {
 }
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const DATA_FILE = process.env.BRON_DATA || path.join(ROOT, 'data', 'bookings.json');
+const DEFAULT_DATA_FILE = path.join(ROOT, 'data', 'bookings.json');
 const BOOKING_HOURS = 2; // сколько длится одна бронь
 const OPEN_HOUR = 10;
 const CLOSE_HOUR = 23;
-
-// ---------- хранилище броней ----------
-function loadBookings(): Booking[] | null {
-  try {
-    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) as Booking[];
-  } catch {
-    return null;
-  }
-}
-function save(): void {
-  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  fs.writeFileSync(DATA_FILE, JSON.stringify(bookings, null, 2));
-}
 
 // ---------- время ----------
 // Дата и время приходят как "YYYY-MM-DD" и "HH:MM" (локальное время сервера).
@@ -85,34 +75,23 @@ function seedDemo(): Booking[] {
   ];
 }
 
-const loaded = loadBookings();
-if (loaded) {
-  for (const b of loaded) {
-    if (b.status === 'seated' && !b.seatedAt) {
-      b.seatedAt = b.createdAt || new Date().toISOString();
-    }
-  }
-}
-const bookings: Booking[] = loaded ?? seedDemo();
-if (!loaded) save();
+initLocalStorage(DEFAULT_DATA_FILE, seedDemo);
 
 function overlaps(b: Booking, startMs: number): boolean {
   const bStart = toMs(b.date, b.time);
   const len = BOOKING_HOURS * 3600 * 1000;
   return bStart < startMs + len && startMs < bStart + len;
 }
-function active(b: Booking): boolean {
-  return b.status === 'booked' || b.status === 'seated';
-}
 
 // Статус каждого стола на выбранный слот: free | booked | seated
-function tableStates(restaurantId: string | null, date: string, time: string): TableStatus[] | null {
+async function tableStates(restaurantId: string | null, date: string, time: string): Promise<TableStatus[] | null> {
   const r = restaurants.find((x) => x.id === restaurantId);
-  if (!r) return null;
+  if (!r || !restaurantId) return null;
+  const activeBookings = await listActiveBookings(restaurantId);
   const startMs = toMs(date, time);
   return r.tables.map((t) => {
-    const hits = bookings.filter(
-      (b) => b.restaurantId === restaurantId && b.tableId === t.id && active(b) && overlaps(b, startMs)
+    const hits = activeBookings.filter(
+      (b) => b.tableId === t.id && overlaps(b, startMs)
     );
     const seated = hits.find((b) => b.status === 'seated');
     const booked = hits.find((b) => b.status === 'booked');
@@ -302,7 +281,7 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     const now = nowParts();
     const date = q.get('date') || now.date;
     const time = q.get('time') || now.time;
-    const states = tableStates(q.get('restaurant'), date, time);
+    const states = await tableStates(q.get('restaurant'), date, time);
     if (!states) return sendJson(res, 404, { error: msg(lang, 'venueNotFound') });
     return sendJson(res, 200, { date, time, tables: states });
   }
@@ -343,7 +322,7 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     if (g > t.seats) return sendJson(res, 400, { error: msg(lang, 'maxSeats', { n: t.seats }) });
     if (t.minSeats && g < t.minSeats) return sendJson(res, 400, { error: msg(lang, 'minSeats', { n: t.minSeats }) });
 
-    const state = tableStates(restaurantId, date, time)?.find((s) => s.id === tableId);
+    const state = (await tableStates(restaurantId, date, time))?.find((s) => s.id === tableId);
     if (state?.state !== 'free') return sendJson(res, 409, { error: msg(lang, 'tableTaken') });
 
     const booking: Booking = {
@@ -358,37 +337,32 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
       status: 'booked',
       createdAt: new Date().toISOString(),
     };
-    bookings.push(booking);
-    save();
+    const saved = await insertBooking(booking);
     broadcast(restaurantId);
-    return sendJson(res, 201, { booking: localizeBooking(booking, lang) });
+    return sendJson(res, 201, { booking: localizeBooking(saved, lang) });
   }
 
-  // Панель хостес: список броней за день
+  // Панель хостес: список броней за выбранную дату (или ?date=all для всей истории)
   if (req.method === 'GET' && p === '/api/bookings') {
-    const date = q.get('date') || nowParts().date;
-    const list = bookings
-      .filter((b) => b.restaurantId === q.get('restaurant') && b.date === date)
-      .sort((a, b) => a.time.localeCompare(b.time));
+    const restaurantId = q.get('restaurant') || '';
+    const dateParam = q.get('date') || nowParts().date;
+    const list = await listBookingsByDate(restaurantId, dateParam === 'all' ? 'all' : dateParam);
     return sendJson(res, 200, { bookings: list.map((b) => localizeBooking(b, lang)) });
   }
 
   // Панель хостес: смена статуса брони (seated / done / cancelled)
   const m = p.match(/^\/api\/bookings\/([\w-]+)$/);
   if (req.method === 'PATCH' && m) {
-    const b = bookings.find((x) => x.id === m[1]);
+    const b = await getBookingById(m[1]);
     if (!b) return sendJson(res, 404, { error: msg(lang, 'bookingNotFound') });
     const status = str((await readBody(req)).status);
     if (status !== 'seated' && status !== 'done' && status !== 'cancelled') {
       return sendJson(res, 400, { error: msg(lang, 'badStatus') });
     }
-    if (status === 'seated' && b.status !== 'seated') {
-      b.seatedAt = new Date().toISOString();
-    }
-    b.status = status;
-    save();
+    const seatedAt = status === 'seated' && b.status !== 'seated' ? new Date().toISOString() : undefined;
+    const updated = (await updateBookingStatus(b.id, status, seatedAt)) || { ...b, status, ...(seatedAt ? { seatedAt } : {}) };
     broadcast(b.restaurantId);
-    return sendJson(res, 200, { booking: localizeBooking(b, lang) });
+    return sendJson(res, 200, { booking: localizeBooking(updated, lang) });
   }
 
   // Панель хостес: посадить гостей без брони (walk-in)
@@ -399,7 +373,7 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     const r = restaurants.find((x) => x.id === restaurantId);
     if (!r || !r.tables.find((x) => x.id === tableId)) return sendJson(res, 400, { error: msg(lang, 'tableNotFound') });
     const now = nowParts();
-    const state = tableStates(restaurantId, now.date, now.time)?.find((s) => s.id === tableId);
+    const state = (await tableStates(restaurantId, now.date, now.time))?.find((s) => s.id === tableId);
     if (state?.state !== 'free') return sendJson(res, 409, { error: msg(lang, 'tableNotFreeNow') });
     const nowIso = new Date().toISOString();
     const booking: Booking = {
@@ -415,10 +389,9 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
       createdAt: nowIso,
       seatedAt: nowIso,
     };
-    bookings.push(booking);
-    save();
+    const saved = await insertBooking(booking);
     broadcast(restaurantId);
-    return sendJson(res, 201, { booking: localizeBooking(booking, lang) });
+    return sendJson(res, 201, { booking: localizeBooking(saved, lang) });
   }
 
   return sendJson(res, 404, { error: msg(lang, 'notFound') });
@@ -442,5 +415,6 @@ http
   .listen(PORT, () => {
     console.log(`Bron запущен:  http://localhost:${PORT}`);
     console.log(`Панель хостес: http://localhost:${PORT}/admin`);
+    console.log(`Хранилище:     ${isSupabaseEnabled() ? 'Supabase' : 'локальный JSON'}`);
     if (!ADMIN_PASSWORD) console.warn('⚠ ADMIN_PASSWORD не задан — вход в панель закрыт. Добавьте его в файл .env');
   });

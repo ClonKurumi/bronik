@@ -71,7 +71,16 @@
         <div class="admin-side">
           <div class="card" id="panel"></div>
           <div class="card" id="bookings">
-            <h3 data-i18n="admin.today">Брони на сегодня</h3>
+            <div class="bookings-head">
+              <h3 id="bookingsTitle" data-i18n="admin.today">Брони на сегодня</h3>
+              <input type="date" class="date-filter" id="histDate" aria-label="Выбрать дату">
+            </div>
+            <div class="hist-pills" id="histPills">
+              <button type="button" data-hist="yesterday">Вчера</button>
+              <button type="button" data-hist="today" class="active">Сегодня</button>
+              <button type="button" data-hist="tomorrow">Завтра</button>
+              <button type="button" data-hist="all">Все даты</button>
+            </div>
             <div class="tabs" id="tabs"></div>
             <ul class="blist" id="list"></ul>
           </div>

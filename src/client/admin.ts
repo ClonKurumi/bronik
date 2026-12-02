@@ -3,7 +3,7 @@ import type {
   Booking, BookingsResponse, BookingStatus, Restaurant, RestaurantsResponse, TablesResponse, TableStatus,
 } from '../shared/types.js';
 import {
-  $, STATE_LABEL, api, escapeHtml, getSeatingStats, guestsShort, minGuests, onLiveUpdate, pad, parseSeatedMs, priceText, renderHall, seatsText, tableName,
+  $, STATE_LABEL, api, escapeHtml, formatDate, getSeatingStats, guestsShort, minGuests, onLiveUpdate, pad, parseSeatedMs, priceText, renderHall, seatsText, tableName,
   toast, todayStr,
 } from './hall.js';
 import { applyI18n, dayMonth, t as tr, tl, tn } from './i18n.js';
@@ -23,10 +23,18 @@ const TABS: [Tab, string][] = [
 ];
 let current!: Restaurant; // задаётся в init
 let states: TableStatus[] = [];
+let todayBookings: Booking[] = [];
 let bookings: Booking[] = [];
 let selectedId: string | null = null;
 let tab: Tab = 'all';
+let histDate: string = todayStr();
 let liveTimerInterval: ReturnType<typeof setInterval> | null = null;
+
+function shiftDate(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return todayStr(d);
+}
 
 $('logout').onclick = async () => {
   await api('/api/logout', { method: 'POST' }).catch(() => {});
@@ -41,12 +49,17 @@ function tick(): void {
 }
 
 async function load(): Promise<void> {
-  const [t, b] = await Promise.all([
+  const today = todayStr();
+  const [t, bToday, bHist] = await Promise.all([
     api<TablesResponse>(`/api/tables?restaurant=${current.id}`), // без даты — значит «сейчас»
-    api<BookingsResponse>(`/api/bookings?restaurant=${current.id}&date=${todayStr()}`),
+    api<BookingsResponse>(`/api/bookings?restaurant=${current.id}&date=${today}`),
+    histDate === today
+      ? Promise.resolve(null)
+      : api<BookingsResponse>(`/api/bookings?restaurant=${current.id}&date=${histDate}`),
   ]);
   states = t.tables;
-  bookings = b.bookings;
+  todayBookings = bToday.bookings;
+  bookings = bHist ? bHist.bookings : todayBookings;
   draw();
 }
 
@@ -56,7 +69,7 @@ function draw(): void {
     states,
     selected: selectedId,
     tipExtra: (_t, s) => {
-      const b = bookings.find((x) => x.id === s.bookingId);
+      const b = todayBookings.find((x) => x.id === s.bookingId);
       if (s.state === 'seated') {
         const ms = parseSeatedMs((b && b.seatedAt) || s.seatedAt, b ? b.date : undefined, b ? b.time : undefined);
         const stats = ms ? getSeatingStats(ms) : null;
@@ -103,7 +116,7 @@ function renderPanel(): void {
       <p class="muted" style="margin:6px 0 0;font-size:14px">${tr('admin.noTableText')}</p>`;
     return;
   }
-  const b = bookings.find((x) => x.id === s.bookingId);
+  const b = todayBookings.find((x) => x.id === s.bookingId);
   const pStr = priceText(t);
   let html = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -224,7 +237,30 @@ function inTab(b: Booking, k: Tab): boolean {
   return b.status === k;
 }
 
+function renderHistoryControls(): void {
+  const titleEl = $('bookingsTitle');
+  const today = todayStr();
+  const yest = shiftDate(-1);
+  const tom = shiftDate(1);
+  if (histDate === 'all') titleEl.textContent = 'История броней';
+  else if (histDate === today) titleEl.textContent = tr('admin.today');
+  else titleEl.textContent = `Брони · ${formatDate(histDate)}`;
+
+  const dateInput = $<HTMLInputElement>('histDate');
+  dateInput.value = histDate === 'all' ? '' : histDate;
+
+  const activeKey = histDate === 'all' ? 'all'
+    : histDate === today ? 'today'
+    : histDate === yest ? 'yesterday'
+    : histDate === tom ? 'tomorrow'
+    : '';
+  $('histPills').querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.hist === activeKey);
+  });
+}
+
 function renderList(): void {
+  renderHistoryControls();
   $('tabs').innerHTML = TABS.map(([k, label]) =>
     `<button class="${k === tab ? 'active' : ''}" data-tab="${k}">${label}<em>${bookings.filter((b) => inTab(b, k)).length}</em></button>`).join('');
   $('tabs').querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
@@ -234,6 +270,7 @@ function renderList(): void {
   const list = bookings.filter((b) => inTab(b, tab));
   const ul = $('list');
   if (!list.length) { ul.innerHTML = `<li class="empty">${tr('admin.empty')}</li>`; return; }
+  const showDate = histDate === 'all';
   ul.innerHTML = list.map((b) => {
     let seatedBadge = '';
     if (b.status === 'seated') {
@@ -243,12 +280,14 @@ function renderList(): void {
         seatedBadge = `<div class="seated-chip">${tr('admin.chipSeated', { time: stats.seatedTimeStr, elapsed: stats.elapsedFormatted })}</div>`;
       }
     }
+    const datePrefix = showDate ? `${escapeHtml(formatDate(b.date))} · ` : '';
+    const phonePart = b.phone ? ` · ${escapeHtml(b.phone)}` : '';
     return `
     <li data-table="${b.tableId}">
       <span class="time">${b.time}</span>
       <span class="who">
         <b>${escapeHtml(b.name)}</b>
-        <small>${escapeHtml(placeName(b.tableId))} · ${guestsShort(b.guests)}</small>
+        <small>${datePrefix}${escapeHtml(placeName(b.tableId))} · ${guestsShort(b.guests)}${phonePart}</small>
         ${seatedBadge}
       </span>
       <span class="st-badge ${b.status}">${STATUS[b.status]}</span>
@@ -284,6 +323,23 @@ async function run(fn: () => Promise<unknown>, msg: string): Promise<void> {
 async function init(): Promise<void> {
   const data = await api<RestaurantsResponse>('/api/restaurants');
   current = data.restaurants[0];
+
+  const dateInput = $<HTMLInputElement>('histDate');
+  dateInput.onchange = () => {
+    histDate = dateInput.value || todayStr();
+    load();
+  };
+  $('histPills').querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+    btn.onclick = () => {
+      const k = btn.dataset.hist;
+      if (k === 'yesterday') histDate = shiftDate(-1);
+      else if (k === 'today') histDate = todayStr();
+      else if (k === 'tomorrow') histDate = shiftDate(1);
+      else if (k === 'all') histDate = 'all';
+      load();
+    };
+  });
+
   tick();
   await load();
   onLiveUpdate((msg) => { if (msg.restaurantId === current.id) load(); });
