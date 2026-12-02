@@ -570,10 +570,14 @@ a { color: inherit; }
   stroke-width: 2.5;
   fill: none;
 }
-.alarm-arr:hover {
+.alarm-arr:hover:not(:disabled) {
   background: var(--line);
   color: var(--ink);
   border-color: var(--line-2);
+}
+.alarm-arr:disabled {
+  opacity: 0.25;
+  cursor: default;
 }
 .alarm-colon {
   font-family: var(--font-display);
@@ -613,9 +617,13 @@ a { color: inherit; }
   cursor: pointer;
   transition: all 0.12s;
 }
-.qtime-btn:hover {
+.qtime-btn:hover:not(:disabled) {
   border-color: var(--line-2);
   color: var(--ink);
+}
+.qtime-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
 }
 .qtime-btn.active {
   background: var(--gold-soft);

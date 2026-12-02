@@ -40,16 +40,26 @@ function formatFullDate(dStr: string): string {
   return `${cap}, ${tail}`;
 }
 
-function slotsFor(d: string): string[] {
-  const out: string[] = [];
-  const isToday = d === todayStr();
+function minAllowedMinutes(dStr = date): number {
+  const openMin = config.openHour * 60;
+  if (dStr !== todayStr()) return openMin;
   const now = new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  for (let m = config.openHour * 60; m <= (config.closeHour - config.bookingHours) * 60; m += 30) {
-    if (isToday && m + 15 < nowMin) continue;
-    out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+  return Math.max(openMin, now.getHours() * 60 + now.getMinutes());
+}
+
+function maxAllowedMinutes(): number {
+  return (config.closeHour - config.bookingHours) * 60 + 59;
+}
+
+function clampTimeToBounds(h: number, m: number, dStr = date): { h: number; m: number } {
+  const minMin = minAllowedMinutes(dStr);
+  const maxMin = maxAllowedMinutes();
+  let total = Math.max(config.openHour, Math.min(config.closeHour - config.bookingHours, h)) * 60 +
+    Math.max(0, Math.min(59, m));
+  if (minMin <= maxMin) {
+    total = Math.max(minMin, Math.min(maxMin, total));
   }
-  return out;
+  return { h: Math.floor(total / 60), m: total % 60 };
 }
 
 // ---------- данные ----------
@@ -180,12 +190,17 @@ function renderCalendar(): void {
       (isToday ? ' today' : '') +
       (isSelected ? ' selected' : '');
     btn.textContent = String(day);
-    btn.disabled = isPast;
+    btn.disabled = isPast || (isToday && minAllowedMinutes(today) > maxAllowedMinutes());
 
     btn.onclick = async () => {
       date = dStr;
+      const clamped = clampTimeToBounds(hour, minute, date);
+      hour = clamped.h;
+      minute = clamped.m;
+      time = `${pad(hour)}:${pad(minute)}`;
       setCalOpen(false);
       updateDateDisplay();
+      syncAlarmInputs();
       await load();
       checkAvailability();
     };
@@ -202,14 +217,60 @@ function setCalOpen(open: boolean): void {
   if (open) renderCalendar();
 }
 
+function syncAlarmInputs(): void {
+  const hrInput = document.getElementById('hrInput') as HTMLInputElement | null;
+  const minInput = document.getElementById('minInput') as HTMLInputElement | null;
+  if (hrInput) hrInput.value = pad(hour);
+  if (minInput) minInput.value = pad(minute);
+
+  const minMin = minAllowedMinutes();
+  const maxMin = maxAllowedMinutes();
+  const curMin = hour * 60 + minute;
+
+  const hrDown = document.getElementById('hrDown') as HTMLButtonElement | null;
+  const hrUp = document.getElementById('hrUp') as HTMLButtonElement | null;
+  const minDown = document.getElementById('minDown') as HTMLButtonElement | null;
+  const minUp = document.getElementById('minUp') as HTMLButtonElement | null;
+  if (hrDown) hrDown.disabled = hour <= Math.floor(minMin / 60);
+  if (hrUp) hrUp.disabled = hour >= config.closeHour - config.bookingHours;
+  if (minDown) minDown.disabled = curMin <= minMin;
+  if (minUp) minUp.disabled = curMin >= maxMin;
+
+  let visibleQuick = 0;
+  document.querySelectorAll<HTMLButtonElement>('.qtime-btn').forEach((btn) => {
+    const bh = Number(btn.dataset.h);
+    const bm = Number(btn.dataset.m);
+    const bTotal = bh * 60 + bm;
+    const hide = bTotal < minMin || bTotal > maxMin;
+    btn.style.display = hide ? 'none' : '';
+    btn.disabled = hide;
+    btn.classList.toggle('active', bh === hour && bm === minute);
+    if (!hide) visibleQuick++;
+  });
+  const qWrap = document.querySelector<HTMLElement>('.alarm-quick');
+  if (qWrap) qWrap.style.display = visibleQuick ? 'flex' : 'none';
+
+  const hint = document.querySelector('.time-range-hint');
+  if (hint) {
+    const maxH = config.closeHour - config.bookingHours;
+    const fromStr = date === todayStr() && minMin > config.openHour * 60
+      ? `${pad(Math.min(maxH, Math.floor(minMin / 60)))}:${pad(minMin > maxMin ? 0 : minMin % 60)}`
+      : `${pad(config.openHour)}:00`;
+    hint.textContent = tr('pick.range', { from: fromStr, to: `${pad(maxH)}:00` });
+  }
+}
+
 function updateDateDisplay(): void {
   const trigText = document.getElementById('dateTriggerText');
   if (trigText) trigText.textContent = formatFullDate(date);
 
-  const qT = document.getElementById('qToday');
+  const qT = document.getElementById('qToday') as HTMLButtonElement | null;
   const qTm = document.getElementById('qTomorrow');
   const tm = new Date(); tm.setDate(tm.getDate() + 1);
-  if (qT) qT.classList.toggle('active', date === todayStr());
+  if (qT) {
+    qT.classList.toggle('active', date === todayStr());
+    qT.disabled = minAllowedMinutes(todayStr()) > maxAllowedMinutes();
+  }
   if (qTm) qTm.classList.toggle('active', date === todayStr(tm));
 }
 
@@ -262,6 +323,10 @@ function renderPanel(): void {
   }
 
   // Привязываем месяц календаря к текущей дате
+  const clampedOnOpen = clampTimeToBounds(hour, minute, date);
+  hour = clampedOnOpen.h;
+  minute = clampedOnOpen.m;
+  time = `${pad(hour)}:${pad(minute)}`;
   const [dYear, dMonth] = date.split('-').map(Number);
   calYear = dYear;
   calMonth = dMonth - 1;
@@ -396,10 +461,15 @@ function renderPanel(): void {
   // Быстрые кнопки дат
   $('qToday').onclick = async () => {
     date = todayStr();
+    const clamped = clampTimeToBounds(hour, minute, date);
+    hour = clamped.h;
+    minute = clamped.m;
+    time = `${pad(hour)}:${pad(minute)}`;
     const [y, m] = date.split('-').map(Number);
     calYear = y; calMonth = m - 1;
     setCalOpen(false);
     updateDateDisplay();
+    syncAlarmInputs();
     await load();
     checkAvailability();
   };
@@ -411,6 +481,7 @@ function renderPanel(): void {
     calYear = y; calMonth = m - 1;
     setCalOpen(false);
     updateDateDisplay();
+    syncAlarmInputs();
     await load();
     checkAvailability();
   };
@@ -422,39 +493,29 @@ function renderPanel(): void {
   const minInput = $<HTMLInputElement>('minInput');
   const qBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.qtime-btn'));
 
-  const updateQBtns = () => {
-    qBtns.forEach((btn) => {
-      const bh = Number(btn.dataset.h);
-      const bm = Number(btn.dataset.m);
-      btn.classList.toggle('active', bh === hour && bm === minute);
-    });
-  };
-
   const commitTime = async (h: number, m: number, syncInputs = true) => {
-    // ограничение по времени работы ресторана
-    hour = Math.max(config.openHour, Math.min(config.closeHour - config.bookingHours, h));
-    minute = Math.max(0, Math.min(59, m));
+    const clamped = clampTimeToBounds(h, m, date);
+    hour = clamped.h;
+    minute = clamped.m;
     time = `${pad(hour)}:${pad(minute)}`;
     if (syncInputs) {
       hrInput.value = pad(hour);
       minInput.value = pad(minute);
     }
-    updateQBtns();
+    syncAlarmInputs();
     await load();
     checkAvailability();
   };
 
-  updateQBtns();
+  syncAlarmInputs();
 
   // Стрелки часов
   $('hrUp').onclick = () => {
-    let next = hour + 1;
-    if (next > config.closeHour - config.bookingHours) next = config.openHour;
+    const next = Math.min(config.closeHour - config.bookingHours, hour + 1);
     commitTime(next, minute);
   };
   $('hrDown').onclick = () => {
-    let next = hour - 1;
-    if (next < config.openHour) next = config.closeHour - config.bookingHours;
+    const next = Math.max(config.openHour, hour - 1);
     commitTime(next, minute);
   };
 
@@ -464,8 +525,7 @@ function renderPanel(): void {
     let h = hour;
     if (next >= 60) {
       next = 0;
-      h++;
-      if (h > config.closeHour - config.bookingHours) h = config.openHour;
+      h = Math.min(config.closeHour - config.bookingHours, h + 1);
     }
     commitTime(h, next);
   };
@@ -474,8 +534,7 @@ function renderPanel(): void {
     let h = hour;
     if (next < 0) {
       next = 45;
-      h--;
-      if (h < config.openHour) h = config.closeHour - config.bookingHours;
+      h = Math.max(config.openHour, h - 1);
     }
     commitTime(h, next);
   };
@@ -650,7 +709,12 @@ async function init(): Promise<void> {
   config = data.config;
   const q = new URLSearchParams(location.search);
   const qDate = q.get('date') || '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(qDate) && qDate >= todayStr()) date = qDate;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(qDate) && qDate >= todayStr()) {
+    date = qDate;
+  } else if (minAllowedMinutes(todayStr()) > maxAllowedMinutes()) {
+    const tm = new Date(); tm.setDate(tm.getDate() + 1);
+    date = todayStr(tm);
+  }
 
   // Инициализация времени
   const qTime = q.get('time');
@@ -658,7 +722,7 @@ async function init(): Promise<void> {
     hour = Number(qTime.slice(0, 2));
     minute = Number(qTime.slice(3, 5));
   } else {
-    // По умолчанию 19:00, либо ближайший час если сегодня уже позже
+    // По умолчанию 19:00, либо ближайший будущий час если сегодня уже позже
     const now = new Date();
     if (date === todayStr() && now.getHours() >= 19) {
       hour = Math.min(config.closeHour - config.bookingHours, now.getHours() + 1);
@@ -668,6 +732,9 @@ async function init(): Promise<void> {
       minute = 0;
     }
   }
+  const initClamped = clampTimeToBounds(hour, minute, date);
+  hour = initClamped.h;
+  minute = initClamped.m;
   time = `${pad(hour)}:${pad(minute)}`;
 
   await load();
