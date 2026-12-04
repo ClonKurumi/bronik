@@ -26,6 +26,7 @@ let states: TableStatus[] = [];
 let todayBookings: Booking[] = [];
 let bookings: Booking[] = [];
 let selectedId: string | null = null;
+let selectedBookingId: string | null = null;
 let tab: Tab = 'all';
 let histDate: string = todayStr();
 let liveTimerInterval: ReturnType<typeof setInterval> | null = null;
@@ -79,7 +80,7 @@ function draw(): void {
       }
       return b ? `${escapeHtml(b.name)} · ${guestsShort(b.guests)}` : '';
     },
-    onSelect: (t) => { selectedId = t.id; draw(); },
+    onSelect: (t) => { selectedId = t.id; selectedBookingId = null; draw(); },
   });
   const c = { free: 0, booked: 0, seated: 0 };
   states.forEach((s) => c[s.state]++);
@@ -116,12 +117,16 @@ function renderPanel(): void {
       <p class="muted" style="margin:6px 0 0;font-size:14px">${tr('admin.noTableText')}</p>`;
     return;
   }
-  const b = todayBookings.find((x) => x.id === s.bookingId);
+  const pickedBooking = selectedBookingId ? bookings.find((x) => x.id === selectedBookingId) : undefined;
+  const b = pickedBooking || todayBookings.find((x) => x.id === s.bookingId);
+  const effectiveState: TableStatus['state'] = pickedBooking && (pickedBooking.status === 'booked' || pickedBooking.status === 'seated')
+    ? pickedBooking.status
+    : s.state;
   const pStr = priceText(t);
   let html = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <h3>${escapeHtml(tableName(t))}</h3>
-      <span class="st-badge ${s.state}">${STATE_LABEL[s.state]}</span>
+      <span class="st-badge ${effectiveState}">${STATE_LABEL[effectiveState]}</span>
     </div>
     <div class="muted" style="font-size:14px;margin-top:2px">${escapeHtml(t.zone)} · ${seatsText(t)}${pStr ? ` · <b style="color:var(--ink)">${escapeHtml(pStr)}</b>` : ''}</div>`;
 
@@ -130,13 +135,13 @@ function renderPanel(): void {
     html += `<div class="guest">
       <div class="av">${escapeHtml(initials(b.name))}</div>
       <div><b>${escapeHtml(b.name)}</b>
-      <small>${b.time} · ${guestsShort(b.guests)}${b.phone ? ' · ' + escapeHtml(b.phone) : ''}</small></div></div>`;
+      <small>${formatDate(b.date)} · ${b.time} · ${guestsShort(b.guests)}${b.phone ? ' · ' + escapeHtml(b.phone) : ''}</small></div></div>`;
   } else {
     html += '<div style="height:14px"></div>';
   }
 
   // Если гости сидят — выводим таймер посадки с отсчётом времени
-  if (s.state === 'seated') {
+  if (effectiveState === 'seated') {
     const seatedIso = (b && b.seatedAt) || s.seatedAt || (b && b.createdAt);
     const seatedMs = parseSeatedMs(seatedIso, b ? b.date : undefined, b ? b.time : undefined) || Date.now();
     const stats = getSeatingStats(seatedMs);
@@ -191,7 +196,7 @@ function renderPanel(): void {
   }
 
   html += '<div class="actions">';
-  if (s.state === 'free') {
+  if (effectiveState === 'free') {
     html += `
       <div class="actions-row">
         <div class="stepper" style="flex:0 0 auto">
@@ -199,7 +204,7 @@ function renderPanel(): void {
         </div>
         <button class="btn blue" id="walkin">${tr('admin.seat')}</button>
       </div>`;
-  } else if (b && s.state === 'booked') {
+  } else if (b && effectiveState === 'booked') {
     html += `<button class="btn blue" data-act="seated" data-id="${b.id}">${tr('admin.arrived')}</button>
              <button class="btn soft-red" data-act="cancelled" data-id="${b.id}">${tr('admin.cancel')}</button>`;
   } else if (b) {
@@ -208,7 +213,7 @@ function renderPanel(): void {
   html += '</div><p class="error" id="err" style="margin-top:10px"></p>';
   p.innerHTML = html;
 
-  if (s.state === 'free') {
+  if (effectiveState === 'free') {
     let w = Math.max(minGuests(t), Math.min(2, t.seats));
     const upd = () => {
       $('wCount').textContent = tn('n.guestsShort', w);
@@ -282,29 +287,48 @@ function renderList(): void {
     }
     const datePrefix = showDate ? `${escapeHtml(formatDate(b.date))} · ` : '';
     const phonePart = b.phone ? ` · ${escapeHtml(b.phone)}` : '';
+    const rowBtns = b.status === 'booked'
+      ? `<div class="blist-actions">
+           <button type="button" class="mini-btn blue" data-act="seated" data-id="${b.id}">${tr('admin.seat')}</button>
+           <button type="button" class="mini-btn soft-red" data-act="cancelled" data-id="${b.id}">${tr('admin.cancel')}</button>
+         </div>`
+      : b.status === 'seated'
+      ? `<div class="blist-actions">
+           <button type="button" class="mini-btn" data-act="done" data-id="${b.id}">${tr('admin.free')}</button>
+         </div>`
+      : '';
     return `
-    <li data-table="${b.tableId}">
+    <li data-table="${b.tableId}" data-bid="${b.id}">
       <span class="time">${b.time}</span>
       <span class="who">
         <b>${escapeHtml(b.name)}</b>
         <small>${datePrefix}${escapeHtml(placeName(b.tableId))} · ${guestsShort(b.guests)}${phonePart}</small>
         ${seatedBadge}
+        ${rowBtns}
       </span>
       <span class="st-badge ${b.status}">${STATUS[b.status]}</span>
     </li>`;
   }).join('');
+  ul.querySelectorAll<HTMLButtonElement>('[data-act]').forEach(bindAction);
   ul.querySelectorAll<HTMLElement>('li[data-table]').forEach((li) => {
-    li.onclick = () => { selectedId = li.dataset.table ?? null; draw(); };
+    li.onclick = () => {
+      selectedId = li.dataset.table ?? null;
+      selectedBookingId = li.dataset.bid ?? null;
+      draw();
+    };
   });
 }
 
 const ACT_MSG: Record<string, string> = { seated: tr('toast.seated'), done: tr('toast.done'), cancelled: tr('toast.cancelled') };
 function bindAction(btn: HTMLButtonElement): void {
   const act = btn.dataset.act ?? '';
-  btn.onclick = () => run(
-    () => api(`/api/bookings/${btn.dataset.id}`, { method: 'PATCH', body: { status: act } }),
-    ACT_MSG[act]
-  );
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    run(
+      () => api(`/api/bookings/${btn.dataset.id}`, { method: 'PATCH', body: { status: act } }),
+      ACT_MSG[act]
+    );
+  };
 }
 
 async function run(fn: () => Promise<unknown>, msg: string): Promise<void> {

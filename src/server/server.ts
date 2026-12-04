@@ -363,6 +363,13 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     if (status !== 'seated' && status !== 'done' && status !== 'cancelled') {
       return sendJson(res, 400, { error: msg(lang, 'badStatus') });
     }
+    if (status === 'seated') {
+      const activeList = await listActiveBookings(b.restaurantId);
+      const alreadySeated = activeList.find(
+        (x) => x.id !== b.id && x.tableId === b.tableId && x.status === 'seated' && x.date === b.date
+      );
+      if (alreadySeated) return sendJson(res, 409, { error: msg(lang, 'tableNotFreeNow') });
+    }
     const seatedAt = status === 'seated' && b.status !== 'seated' ? new Date().toISOString() : undefined;
     const updated = (await updateBookingStatus(b.id, status, seatedAt)) || { ...b, status, ...(seatedAt ? { seatedAt } : {}) };
     broadcast(b.restaurantId);

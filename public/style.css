@@ -963,6 +963,17 @@ footer.foot .wrap { display: flex; justify-content: space-between; gap: 12px; fl
 .blist .who small { color: var(--muted); font-size: 12.5px; }
 .blist .empty { display: block; text-align: center; color: var(--muted); padding: 24px 0; cursor: default; font-size: 14px; }
 .blist .empty:hover { background: none; }
+.blist-actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.mini-btn {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 7px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  transition: all 0.12s;
+}
+.mini-btn:hover { border-color: var(--line-2); background: var(--surface-2); }
+.mini-btn.blue { background: var(--seated); border-color: var(--seated); color: #fff; }
+.mini-btn.blue:hover { filter: brightness(1.08); }
+.mini-btn.soft-red { background: var(--booked-soft); border-color: transparent; color: var(--booked-2); }
+.mini-btn.soft-red:hover { filter: brightness(0.95); }
 
 @media (max-width: 1180px) { .admin-grid { grid-template-columns: 1fr; } .admin-side { position: static; } }
 @media (max-width: 860px) {
