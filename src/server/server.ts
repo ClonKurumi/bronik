@@ -89,10 +89,13 @@ async function tableStates(restaurantId: string | null, date: string, time: stri
   if (!r || !restaurantId) return null;
   const activeBookings = await listActiveBookings(restaurantId);
   const startMs = toMs(date, time);
+  const today = nowParts().date;
   return r.tables.map((t) => {
     const hits = activeBookings.filter((b) => {
       if (b.tableId !== t.id) return false;
       if (b.status === 'seated') {
+        // Пока гости не освободили стол, на живой схеме (сегодня) он всегда синий — даже если бронь была вчера или дольше 2 часов.
+        if (date === today && b.date <= today) return true;
         return (b.date === date && startMs >= toMs(b.date, b.time)) || overlaps(b, startMs);
       }
       return overlaps(b, startMs);
@@ -366,7 +369,7 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     if (status === 'seated') {
       const activeList = await listActiveBookings(b.restaurantId);
       const alreadySeated = activeList.find(
-        (x) => x.id !== b.id && x.tableId === b.tableId && x.status === 'seated' && x.date === b.date
+        (x) => x.id !== b.id && x.tableId === b.tableId && x.status === 'seated'
       );
       if (alreadySeated) return sendJson(res, 409, { error: msg(lang, 'tableNotFreeNow') });
     }
