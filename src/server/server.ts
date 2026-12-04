@@ -29,19 +29,19 @@ const BOOKING_HOURS = 2; // сколько длится одна бронь
 const OPEN_HOUR = 10;
 const CLOSE_HOUR = 23;
 
-// ---------- время ----------
-// Дата и время приходят как "YYYY-MM-DD" и "HH:MM" (локальное время сервера).
+// ---------- время (Asia/Bishkek, UTC+6) ----------
+const TZ_OFFSET_MS = 6 * 3600 * 1000;
 function toMs(date: string, time: string): number {
-  return new Date(`${date}T${time}:00`).getTime();
+  return new Date(`${date}T${time}:00+06:00`).getTime();
 }
 function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 function nowParts(): { date: string; time: string } {
-  const d = new Date();
+  const d = new Date(Date.now() + TZ_OFFSET_MS);
   return {
-    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
+    time: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
   };
 }
 const newId = (): string => crypto.randomUUID().slice(0, 8);
@@ -50,7 +50,7 @@ const newId = (): string => crypto.randomUUID().slice(0, 8);
 // чтобы на схеме сразу были видны все три цвета.
 function seedDemo(): Booking[] {
   const now = nowParts();
-  const h = new Date().getHours();
+  const h = Number(now.time.slice(0, 2));
   const soon = `${pad(Math.min(Math.max(h + 1, OPEN_HOUR), CLOSE_HOUR - BOOKING_HOURS))}:00`;
   const mk = (restaurantId: string, tableId: string, time: string, name: string, guests: number, status: BookingStatus, seatedMinAgo?: number): Booking => {
     const nowMs = Date.now();
@@ -90,9 +90,13 @@ async function tableStates(restaurantId: string | null, date: string, time: stri
   const activeBookings = await listActiveBookings(restaurantId);
   const startMs = toMs(date, time);
   return r.tables.map((t) => {
-    const hits = activeBookings.filter(
-      (b) => b.tableId === t.id && overlaps(b, startMs)
-    );
+    const hits = activeBookings.filter((b) => {
+      if (b.tableId !== t.id) return false;
+      if (b.status === 'seated') {
+        return (b.date === date && startMs >= toMs(b.date, b.time)) || overlaps(b, startMs);
+      }
+      return overlaps(b, startMs);
+    });
     const seated = hits.find((b) => b.status === 'seated');
     const booked = hits.find((b) => b.status === 'booked');
     const current = seated || booked;
