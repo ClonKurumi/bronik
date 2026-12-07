@@ -19,11 +19,11 @@ export const restaurants: Restaurant[] = [
     hours: '10:00–23:00',
     decor: [
       { type: 'window', x: 4, y: 150, w: 14, h: 340 },
-      { type: 'zone', x: 800, y: 24, w: 735, h: 170, label: 'Топчаны 1–8 и Беседки 11–15' },
-      { type: 'zone', x: 804, y: 318, w: 566, h: 140, label: 'Кабинки 5–10' },
-      { type: 'zone', x: 1372, y: 318, w: 516, h: 100, label: 'Беседки 2–7' },
-      { type: 'zone', x: 1908, y: 162, w: 114, h: 162, label: 'Топчаны' },
-      { type: 'zone', x: 1808, y: 424, w: 274, h: 92, label: 'Беседки 8–10' },
+      { type: 'zone', x: 794, y: 20, w: 742, h: 192, label: 'Топчаны 1–8 и Беседки 11–15' },
+      { type: 'zone', x: 800, y: 306, w: 572, h: 152, label: 'Кабинки 5–10' },
+      { type: 'zone', x: 1380, y: 306, w: 524, h: 108, label: 'Беседки 2–7' },
+      { type: 'zone', x: 1915, y: 150, w: 120, h: 180, label: 'Топчаны' },
+      { type: 'zone', x: 1805, y: 417, w: 282, h: 106, label: 'Беседки 8–10' },
     ],
     // Телефоны администраторов: показываются у пирса и банкетного помещения,
     // где количество гостей договорное. ЗАМЕНИТЕ на настоящие номера.
@@ -81,32 +81,32 @@ export const restaurants: Restaurant[] = [
       { id: 'B15', shape: 'rect', x: 1436, y: 148, w: 92, h: 58, seats: 15, chairs: false, name: 'Беседка 15', zone: 'Беседки', price: 800, priceUnit: 'сом/день' },
 
       // кабинки 5–10
-      { id: 'K5', shape: 'rect', x: 855, y: 365, w: 82, h: 58, seats: 6, chairs: false, name: 'Кабинка 5', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
-      { id: 'K6', shape: 'rect', x: 947, y: 365, w: 82, h: 58, seats: 6, chairs: false, name: 'Кабинка 6', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
-      { id: 'K7', shape: 'rect', x: 1039, y: 365, w: 82, h: 58, seats: 6, chairs: false, name: 'Кабинка 7', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
-      { id: 'K8', shape: 'rect', x: 1131, y: 365, w: 82, h: 58, seats: 6, chairs: false, name: 'Кабинка 8', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
-      { id: 'K9', shape: 'rect', x: 1225, y: 390, w: 82, h: 108, seats: 15, chairs: false, name: 'Кабинка 9', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
-      { id: 'K10', shape: 'rect', x: 1317, y: 390, w: 82, h: 108, seats: 15, chairs: false, name: 'Кабинка 10', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
+      { id: 'K5', shape: 'rect', x: 855, y: 350, w: 82, h: 58, seats: 6, chairs: false, name: 'Кабинка 5', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
+      { id: 'K6', shape: 'rect', x: 947, y: 350, w: 82, h: 58, seats: 6, chairs: false, name: 'Кабинка 6', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
+      { id: 'K7', shape: 'rect', x: 1039, y: 350, w: 82, h: 58, seats: 6, chairs: false, name: 'Кабинка 7', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
+      { id: 'K8', shape: 'rect', x: 1131, y: 350, w: 82, h: 58, seats: 6, chairs: false, name: 'Кабинка 8', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
+      { id: 'K9', shape: 'rect', x: 1225, y: 375, w: 82, h: 108, seats: 15, chairs: false, name: 'Кабинка 9', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
+      { id: 'K10', shape: 'rect', x: 1317, y: 375, w: 82, h: 108, seats: 15, chairs: false, name: 'Кабинка 10', zone: 'Кабинки', price: 200, priceUnit: 'сом/ч' },
 
       // беседка 1 внизу слева
-      { id: 'B1', shape: 'rect', x: 855, y: 472, w: 86, h: 58, seats: 10, chairs: false, name: 'Беседка 1', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B1', shape: 'rect', x: 855, y: 495, w: 86, h: 58, seats: 10, chairs: false, name: 'Беседка 1', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
 
       // беседки 2–7 в ряд
-      { id: 'B2', shape: 'rect', x: 1418, y: 365, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 2', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
-      { id: 'B3', shape: 'rect', x: 1502, y: 365, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 3', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
-      { id: 'B4', shape: 'rect', x: 1586, y: 365, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 4', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
-      { id: 'B5', shape: 'rect', x: 1670, y: 365, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 5', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
-      { id: 'B6', shape: 'rect', x: 1754, y: 365, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 6', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
-      { id: 'B7', shape: 'rect', x: 1838, y: 365, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 7', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B2', shape: 'rect', x: 1432, y: 350, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 2', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B3', shape: 'rect', x: 1516, y: 350, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 3', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B4', shape: 'rect', x: 1600, y: 350, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 4', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B5', shape: 'rect', x: 1684, y: 350, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 5', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B6', shape: 'rect', x: 1768, y: 350, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 6', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B7', shape: 'rect', x: 1852, y: 350, w: 80, h: 58, seats: 10, chairs: false, name: 'Беседка 7', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
 
       // топчаны 10–11 справа
-      { id: 'T10', shape: 'rect', x: 1965, y: 205, w: 92, h: 60, seats: 10, chairs: false, name: 'Топчан 10', zone: 'Топчаны', price: 200, priceUnit: 'сом/ч' },
-      { id: 'T11', shape: 'rect', x: 1965, y: 277, w: 92, h: 60, seats: 10, chairs: false, name: 'Топчан 11', zone: 'Топчаны', price: 200, priceUnit: 'сом/ч' },
+      { id: 'T10', shape: 'rect', x: 1975, y: 195, w: 92, h: 60, seats: 10, chairs: false, name: 'Топчан 10', zone: 'Топчаны', price: 200, priceUnit: 'сом/ч' },
+      { id: 'T11', shape: 'rect', x: 1975, y: 267, w: 92, h: 60, seats: 10, chairs: false, name: 'Топчан 11', zone: 'Топчаны', price: 200, priceUnit: 'сом/ч' },
 
       // беседки 8–10 внизу справа
-      { id: 'B8', shape: 'rect', x: 1860, y: 465, w: 82, h: 58, seats: 10, chairs: false, name: 'Беседка 8', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
-      { id: 'B9', shape: 'rect', x: 1946, y: 465, w: 82, h: 58, seats: 10, chairs: false, name: 'Беседка 9', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
-      { id: 'B10', shape: 'rect', x: 2032, y: 465, w: 82, h: 58, seats: 10, chairs: false, name: 'Беседка 10', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B8', shape: 'rect', x: 1860, y: 460, w: 82, h: 58, seats: 10, chairs: false, name: 'Беседка 8', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B9', shape: 'rect', x: 1946, y: 460, w: 82, h: 58, seats: 10, chairs: false, name: 'Беседка 9', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
+      { id: 'B10', shape: 'rect', x: 2032, y: 460, w: 82, h: 58, seats: 10, chairs: false, name: 'Беседка 10', zone: 'Беседки', price: 500, priceUnit: 'сом/день' },
     ],
   },
 ];
