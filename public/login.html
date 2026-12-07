@@ -6,20 +6,25 @@
   <title data-i18n="title.login">Bron — вход для заведений</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Unbounded:wght@600;700&family=Montserrat:wght@600;700;800&family=Onest:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Montserrat:wght@600;700;800&family=Onest:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="page-login">
   <main class="login-page">
     <form class="card login-card" id="loginForm" novalidate>
       <div class="login-top">
-      <a class="logo" href="/">
-        <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="6"/><path d="M8 20h8M12 16v4"/></svg></span>
-        Bron
-      </a>
-      <select class="lang-select" data-lang-switch></select>
+        <a class="logo" href="/">
+          <span class="logo-mark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l6 8h-3.5l4 6h-13l4-6H6l6-8z"/><path d="M12 17v4"/></svg>
+          </span>
+          <span class="logo-text">
+            <b>Форель</b>
+            <small>Панель управления</small>
+          </span>
+        </a>
+        <select class="lang-select" data-lang-switch></select>
       </div>
-      <div>
+      <div class="login-intro">
         <h1 data-i18n="login.title">Вход для заведений</h1>
         <p data-i18n="login.text">Введите пароль, чтобы открыть панель хостес</p>
       </div>

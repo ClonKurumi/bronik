@@ -6,68 +6,105 @@
   <title data-i18n="title.index">Bron — бронь столика в 2 клика</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Unbounded:wght@600;700&family=Montserrat:wght@600;700;800&family=Onest:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Montserrat:wght@600;700;800&family=Onest:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="page-guest">
   <header class="topbar">
     <div class="topbar-in">
       <a class="logo" href="/">
-        <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="6"/><path d="M8 20h8M12 16v4"/></svg></span>
-        Bron
+        <span class="logo-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l6 8h-3.5l4 6h-13l4-6H6l6-8z"/><path d="M12 17v4"/></svg>
+        </span>
+        <span class="logo-text">
+          <b>Форель</b>
+          <small>База отдыха · 10:00–23:00</small>
+        </span>
       </a>
       <nav>
         <select class="lang-select" data-lang-switch></select>
-        <a class="icon-btn" href="/admin" title="Вход для заведений" aria-label="Вход для заведений" data-i18n-title="nav.venues" data-i18n-aria="nav.venues"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></a>
+        <a class="nav-admin" href="/admin" title="Вход для заведений" aria-label="Вход для заведений">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="hide-sm" data-i18n="nav.venues">Панель</span>
+        </a>
       </nav>
     </div>
   </header>
 
   <main class="wrap">
-    <section class="hero">
-      <div>
-        <span class="eyebrow"><span class="live-dot"></span><span data-i18n="hero.eyebrow">Свободные места в реальном времени</span></span>
-        <h1 data-i18n-html="hero.title">Ваш столик —<br>в <em>два клика</em></h1>
-        <p data-i18n="hero.text">Без звонков и визитов наугад. Смотрите схему зала, выбирайте стол у окна или в тихом углу и получайте подтверждение мгновенно.</p>
+    <section class="resort-hero">
+      <div class="resort-hero-bg" aria-hidden="true">
+        <svg viewBox="0 0 1200 220" preserveAspectRatio="none">
+          <path d="M0 165 Q 200 110 420 155 T 840 140 T 1200 160 L 1200 220 L 0 220 Z" fill="currentColor" opacity="0.06"/>
+          <path d="M0 185 Q 280 145 560 180 T 1020 165 T 1200 185 L 1200 220 L 0 220 Z" fill="currentColor" opacity="0.09"/>
+        </svg>
       </div>
-      <div class="hero-stats">
-        <div class="hero-stat"><b id="hsTables">–</b><span data-i18n="hero.tables">столов в зале</span></div>
-        <div class="hero-stat"><b id="hsFree">–</b><span data-i18n="hero.free">свободно на выбранное время</span></div>
+      <div class="resort-hero-content">
+        <span class="eyebrow"><span class="live-dot"></span><span data-i18n="hero.eyebrow">Свободные места в реальном времени</span></span>
+        <h1 data-i18n-html="hero.title">Ваш отдых у озера —<br>в <em>два клика</em></h1>
+        <p data-i18n="hero.text">Выбирайте беседку, топчан, соруу или кабинку на карте территории и бронируйте нужное время мгновенно — без звонков.</p>
+      </div>
+      <div class="resort-hero-metrics">
+        <div class="metric-pill">
+          <b id="hsTables">–</b>
+          <span data-i18n="hero.tables">мест на базе</span>
+        </div>
+        <div class="metric-pill accent">
+          <b id="hsFree">–</b>
+          <span data-i18n="hero.free">свободно сейчас</span>
+        </div>
       </div>
     </section>
 
-    <div id="book">
-
-      <div class="step-title"><h2 data-i18n="step.pick">Выберите стол на схеме</h2></div>
-      <div class="layout">
-        <section class="card hall-card">
-          <div class="hall-head">
-            <div>
-              <h3 id="hallTitle" data-i18n="hall.title">Зал</h3>
-              <div class="sub" id="hallSub"></div>
-            </div>
-            <div class="legend">
-              <span class="free"><i></i><span data-i18n="state.free">Свободен</span></span>
-              <span class="booked"><i></i><span data-i18n="state.booked">Забронирован</span></span>
-            </div>
+    <section id="book" class="map-workspace">
+      <div class="card hall-card hall-card-full">
+        <div class="hall-head">
+          <div>
+            <h3 id="hallTitle" data-i18n="hall.title">Карта территории</h3>
+            <div class="sub" id="hallSub"></div>
           </div>
-          <div id="hall"></div>
-          <div class="hall-foot">
-            <span id="hallHint"></span>
-            <div class="meter" title="Загрузка зала" data-i18n-title="hall.load"><i class="m-seated" id="mSeated"></i><i class="m-booked" id="mBooked"></i></div>
+          <div class="zone-jumps" aria-label="Быстрый переход по зонам">
+            <button type="button" class="zjump active" data-scroll="0">Вся карта</button>
+            <button type="button" class="zjump" data-scroll="0">У воды</button>
+            <button type="button" class="zjump" data-scroll="420">Топчаны</button>
+            <button type="button" class="zjump" data-scroll="680">Беседки</button>
+            <button type="button" class="zjump" data-scroll="520">Кабинки</button>
           </div>
-        </section>
+          <div class="legend">
+            <span class="free"><i></i><span data-i18n="state.free">Свободен</span></span>
+            <span class="booked"><i></i><span data-i18n="state.booked">Забронирован</span></span>
+          </div>
+        </div>
 
-        <aside class="card side" id="panel"></aside>
+        <div id="hall"></div>
+
+        <div class="hall-foot">
+          <span id="hallHint"></span>
+          <div class="meter" title="Загрузка" data-i18n-title="hall.load"><i class="m-seated" id="mSeated"></i><i class="m-booked" id="mBooked"></i></div>
+        </div>
       </div>
-    </div>
 
+      <aside class="card side booking-drawer" id="panel"></aside>
+    </section>
   </main>
 
   <footer class="foot">
-    <div class="wrap"><span>© Bron, 2026 · MVP</span><a href="/admin" class="muted" data-i18n="nav.venues">Вход для заведений</a></div>
+    <div class="wrap">
+      <span>© База отдыха «Форель» · 2026</span>
+      <a href="/admin" class="muted" data-i18n="nav.venues">Вход для заведений</a>
+    </div>
   </footer>
 
+  <script>
+    document.querySelectorAll('.zjump').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.zjump').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const hall = document.getElementById('hall');
+        if (hall) hall.scrollTo({ left: Number(btn.dataset.scroll || 0), behavior: 'smooth' });
+      });
+    });
+  </script>
   <script type="module" src="/js/client/index.js"></script>
 </body>
 </html>
