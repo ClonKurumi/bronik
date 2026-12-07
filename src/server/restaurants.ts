@@ -13,7 +13,7 @@ export const restaurants: Restaurant[] = [
     id: 'sakura',
     name: 'База отдыха "Форель"',
     cuisine: '',
-    address: 'ул. Пушкина, 12',
+    address: 'с. Таш-Добо, ул. Центральная, 1а',
     cover: 'linear-gradient(135deg, #f0607a, #b8325a)',
     tags: ['Беседки', 'Озеро', 'Мангал'],
     hours: '10:00–23:00',
