@@ -72,7 +72,8 @@ async function load(): Promise<void> {
 
 // ---------- схема зала ----------
 function drawHall(): void {
-  const st = tableStates;
+  // Для гостя занятые и забронированные столы показываются одинаково (красным)
+  const st = tableStates.map((s) => (s.state === 'seated' ? { ...s, state: 'booked' as const, seatedAt: null } : s));
   renderHall($('hall'), current, {
     states: st,
     selected: selectedId,
@@ -296,7 +297,6 @@ function renderPanel(): void {
         <ul class="howto">
           <li><i style="background:var(--free-2)"></i>${tr('legend.free')}</li>
           <li><i style="background:var(--booked)"></i>${tr('legend.booked')}</li>
-          <li><i style="background:var(--seated)"></i>${tr('legend.seated')}</li>
         </ul>
       </div>`;
     return;
