@@ -18,6 +18,7 @@ export const restaurants: Restaurant[] = [
     tags: ['Беседки', 'Озеро', 'Мангал'],
     hours: '10:00–23:00',
     decor: [
+      { type: 'window', x: 4, y: 150, w: 14, h: 340 },
       { type: 'zone', x: 800, y: 24, w: 735, h: 170, label: 'Топчаны 1–8 и Беседки 11–15' },
       { type: 'zone', x: 804, y: 318, w: 566, h: 140, label: 'Кабинки 5–10' },
       { type: 'zone', x: 1372, y: 318, w: 516, h: 100, label: 'Беседки 2–7' },
