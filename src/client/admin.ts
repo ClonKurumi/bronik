@@ -140,7 +140,7 @@ function renderPanel(): void {
     html += '<div style="height:14px"></div>';
   }
 
-  // Если гости сидят — выводим таймер посадки с отсчётом времени
+  // Если гости сидят — выводим таймер посадки с отсчётом времени (без лимита)
   if (effectiveState === 'seated') {
     const seatedIso = (b && b.seatedAt) || s.seatedAt || (b && b.createdAt);
     const seatedMs = parseSeatedMs(seatedIso, b ? b.date : undefined, b ? b.time : undefined) || Date.now();
@@ -159,18 +159,8 @@ function renderPanel(): void {
         </div>
 
         <div class="st-timer-body">
-          <span class="st-timer-val ${stats.isOverLimit ? 'danger' : stats.isWarning ? 'warn' : ''}" id="liveTimerVal">${stats.timerDigits}</span>
+          <span class="st-timer-val" id="liveTimerVal">${stats.timerDigits}</span>
           <span class="st-timer-label">${tr('admin.atTable')}</span>
-        </div>
-
-        <div class="st-progress">
-          <div class="st-progress-bar">
-            <div class="st-progress-fill ${stats.isOverLimit ? 'danger' : stats.isWarning ? 'warn' : ''}" id="liveProgressFill" style="width: ${stats.progressPct}%"></div>
-          </div>
-          <div class="st-progress-info">
-            <span>${tr('admin.limit')}</span>
-            <b id="liveRemaining" class="${stats.isOverLimit ? 'text-danger' : stats.isWarning ? 'text-warn' : ''}">${stats.remainingText}</b>
-          </div>
         </div>
       </div>`;
 
@@ -178,23 +168,11 @@ function renderPanel(): void {
     liveTimerInterval = setInterval(() => {
       const curStats = getSeatingStats(seatedMs);
       const valEl = document.getElementById('liveTimerVal');
-      const barEl = document.getElementById('liveProgressFill');
-      const remEl = document.getElementById('liveRemaining');
-      if (valEl) {
-        valEl.textContent = curStats.timerDigits;
-        valEl.className = `st-timer-val ${curStats.isOverLimit ? 'danger' : curStats.isWarning ? 'warn' : ''}`;
-      }
-      if (barEl) {
-        barEl.style.width = `${curStats.progressPct}%`;
-        barEl.className = `st-progress-fill ${curStats.isOverLimit ? 'danger' : curStats.isWarning ? 'warn' : ''}`;
-      }
-      if (remEl) {
-        remEl.textContent = curStats.remainingText;
-        remEl.className = curStats.isOverLimit ? 'text-danger' : curStats.isWarning ? 'text-warn' : '';
-      }
+      if (valEl) valEl.textContent = curStats.timerDigits;
     }, 1000);
   }
 
+  const actionId = b ? b.id : s.bookingId;
   html += '<div class="actions">';
   if (effectiveState === 'free') {
     html += `
@@ -204,11 +182,11 @@ function renderPanel(): void {
         </div>
         <button class="btn blue" id="walkin">${tr('admin.seat')}</button>
       </div>`;
-  } else if (b && effectiveState === 'booked') {
-    html += `<button class="btn blue" data-act="seated" data-id="${b.id}">${tr('admin.arrived')}</button>
-             <button class="btn soft-red" data-act="cancelled" data-id="${b.id}">${tr('admin.cancel')}</button>`;
-  } else if (b) {
-    html += `<button class="btn" data-act="done" data-id="${b.id}">${tr('admin.free')}</button>`;
+  } else if (actionId && effectiveState === 'booked') {
+    html += `<button class="btn blue" data-act="seated" data-id="${actionId}">${tr('admin.arrived')}</button>
+             <button class="btn soft-red" data-act="cancelled" data-id="${actionId}">${tr('admin.cancel')}</button>`;
+  } else if (actionId) {
+    html += `<button class="btn" data-act="done" data-id="${actionId}">${tr('admin.free')}</button>`;
   }
   html += '</div><p class="error" id="err" style="margin-top:10px"></p>';
   p.innerHTML = html;
