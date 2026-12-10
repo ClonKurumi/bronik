@@ -253,8 +253,9 @@ a { color: inherit; }
 }
 
 /* ============ Карта на всю ширину + Drawer ============ */
-.map-workspace { display: grid; gap: 16px; }
-.hall-card-full { padding: 18px 20px; position: relative; }
+.map-workspace { display: grid; gap: 16px; min-width: 0; }
+.map-workspace > *, .admin-wrap > *, .admin-dock > *, .resort-hero > * { min-width: 0; }
+.hall-card-full { padding: 18px 20px; position: relative; min-width: 0; max-width: 100%; }
 .hall-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 0 2px 14px; }
 .hall-head h3 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 17px; letter-spacing: -0.02em; }
 .hall-head .sub { font-size: 13px; color: var(--muted); }
@@ -281,7 +282,7 @@ a { color: inherit; }
 .legend .seated i { background: var(--seated); }
 
 /* ============ Схема зала (SVG) ============ */
-.hall { position: relative; overflow-x: auto; scrollbar-width: thin; border-radius: 14px; }
+.hall { position: relative; width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; border-radius: 14px; }
 .hall svg { width: 100%; min-width: 1320px; height: auto; display: block; }
 .hall .floor { fill: var(--floor); }
 .hall .floor-dots { fill: url(#dots); }
@@ -679,10 +680,16 @@ footer.foot .wrap { display: flex; justify-content: space-between; gap: 12px; fl
   .stats { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 640px) {
-  .wrap { padding: 0 14px; }
-  .topbar-in { padding: 10px 14px; }
+  .wrap { padding: 0 12px; }
+  .topbar-in { padding: 10px 12px; gap: 10px; }
+  .resort-hero { padding: 18px 16px; margin: 14px 0; gap: 16px; }
+  .resort-hero h1 { font-size: 24px; }
+  .metric-pill { padding: 12px 14px; }
+  .metric-pill b { font-size: 22px; }
   .hall-card-full { padding: 14px; }
-  .hall-card .hall { margin: 0 -14px; padding: 0 14px; }
+  .zone-jumps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; padding-bottom: 2px; }
+  .zone-jumps::-webkit-scrollbar { display: none; }
+  .zjump { flex: none; }
   .hall svg { min-width: 1180px; }
   .clock { display: none; }
 }
