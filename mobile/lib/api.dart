@@ -25,20 +25,22 @@ class Api {
   Api._();
   static final Api I = Api._();
 
+  static const defaultServer = 'https://bronik.onrender.com';
   static const _kServer = 'server';
   static const _kCookie = 'cookie';
   static const _cookieName = 'bron_admin';
 
   late SharedPreferences _prefs;
   final _client = http.Client();
-  String baseUrl = '';
+  String baseUrl = defaultServer;
   String? _cookie;
 
   bool get loggedIn => _cookie != null;
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
-    baseUrl = _prefs.getString(_kServer) ?? '';
+    final saved = _prefs.getString(_kServer) ?? '';
+    baseUrl = saved.isNotEmpty ? saved : defaultServer;
     _cookie = _prefs.getString(_kCookie);
   }
 
