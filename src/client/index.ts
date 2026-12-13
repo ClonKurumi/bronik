@@ -435,7 +435,7 @@ function renderPanel(): void {
       <label class="field"><span>${tr('form.name')}</span>
         <input class="input" name="name" required maxlength="60" autocomplete="name" placeholder="${tr('form.namePh')}"></label>
       <label class="field"><span>${tr('form.phone')}</span>
-        <input class="input" name="phone" type="tel" required autocomplete="tel" placeholder="+7 900 000-00-00"></label>
+        <input class="input" name="phone" type="tel" required autocomplete="tel" placeholder="+996 700 000 000"></label>
       <p class="error" id="err"></p>
       <button class="btn block" type="submit">${tr('btn.book')}</button>
       <button class="link-btn" type="button" id="cancelSel">${tr('form.other')}</button>
