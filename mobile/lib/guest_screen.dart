@@ -87,16 +87,41 @@ class _GuestScreenState extends State<GuestScreen> {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  int _minMinutesForDate(String dStr) {
+    final openMin = _config.openHour * 60;
+    if (dStr != todayStr()) return openMin;
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+    return nowMin > openMin ? nowMin : openMin;
+  }
+
+  int get _maxMinutes => _config.lastHour * 60 + 59;
+
+  (int, int) _clampTime(int h, int m, [String? dStr]) {
+    final targetDate = dStr ?? _date;
+    final minMin = _minMinutesForDate(targetDate);
+    final maxMin = _maxMinutes;
+    var total = h.clamp(_config.openHour, _config.lastHour) * 60 + m.clamp(0, 59);
+    if (minMin <= maxMin) total = total.clamp(minMin, maxMin);
+    return (total ~/ 60, total % 60);
+  }
+
   void _setTime(int h, int m) {
+    final (ch, cm) = _clampTime(h, m);
     setState(() {
-      _hour = h.clamp(_config.openHour, _config.lastHour);
-      _minute = m.clamp(0, 59);
+      _hour = ch;
+      _minute = cm;
     });
     _load();
   }
 
   void _setDate(String d) {
-    setState(() => _date = d);
+    final (ch, cm) = _clampTime(_hour, _minute, d);
+    setState(() {
+      _date = d;
+      _hour = ch;
+      _minute = cm;
+    });
     _load();
   }
 
@@ -225,11 +250,13 @@ class _GuestScreenState extends State<GuestScreen> {
     final r = _r;
     if (r == null) return const Center(child: CircularProgressIndicator());
 
+    // Для гостя и забронированные, и занятые места показываем одинаково красным
+    final guestStates = _states.map((s) => s.state == TState.seated ? TableStatus.asBooked(s) : s).toList();
     final c = {for (final s in TState.values) s: 0};
-    for (final s in _states) {
+    for (final s in guestStates) {
       c[s.state] = c[s.state]! + 1;
     }
-    final total = _states.isEmpty ? 1 : _states.length;
+    final total = guestStates.isEmpty ? 1 : guestStates.length;
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -265,21 +292,23 @@ class _GuestScreenState extends State<GuestScreen> {
               Text(tr('hall.sub', {'date': formatDate(_date), 'time': _time, 'hours': trn('n.hours', _config.bookingHours)}),
                   style: const TextStyle(color: C.muted, fontSize: 13.5)),
               const SizedBox(height: 10),
-              const Legend(),
+              const Legend(guestMode: true),
               const SizedBox(height: 12),
-              HallView(restaurant: r, states: _states, onSelect: _onTable),
+              HallView(restaurant: r, states: guestStates, onSelect: _onTable),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
-                  child: Text(tr('hall.freeOf', {'free': c[TState.free]!, 'total': _states.length}),
+                  child: Text(tr('hall.freeOf', {'free': c[TState.free]!, 'total': guestStates.length}),
                       style: const TextStyle(color: C.ink2, fontWeight: FontWeight.w600, fontSize: 13.5)),
                 ),
-                _Meter(seated: c[TState.seated]! / total, booked: c[TState.booked]! / total),
+                _Meter(seated: 0, booked: c[TState.booked]! / total),
               ]),
               const SizedBox(height: 6),
               Text(tr('app.hallHint'), style: const TextStyle(color: C.muted, fontSize: 12.5)),
             ]),
           ),
+          const SizedBox(height: 16),
+          const _LocationCard(),
         ],
       ),
     );
@@ -287,14 +316,19 @@ class _GuestScreenState extends State<GuestScreen> {
 
   Widget _whenCard() {
     const quick = [12, 14, 18, 19, 20];
+    final minMin = _minMinutesForDate(_date);
+    final visibleQuick = quick.where((h) => h * 60 >= minMin && h * 60 <= _maxMinutes).toList();
     final isToday = _date == todayStr(), isTomorrow = _date == tomorrowStr();
+    final todayClosed = _minMinutesForDate(todayStr()) > _maxMinutes;
     return BronCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           _Lbl(tr('pick.date')),
           const Spacer(),
-          _Chip(tr('date.today'), active: isToday, onTap: () => _setDate(todayStr())),
-          const SizedBox(width: 6),
+          if (!todayClosed) ...[
+            _Chip(tr('date.today'), active: isToday, onTap: () => _setDate(todayStr())),
+            const SizedBox(width: 6),
+          ],
           _Chip(tr('date.tomorrow'), active: isTomorrow, onTap: () => _setDate(tomorrowStr())),
         ]),
         const SizedBox(height: 8),
@@ -311,7 +345,7 @@ class _GuestScreenState extends State<GuestScreen> {
         Row(children: [
           _Lbl(tr('pick.time')),
           const Spacer(),
-          Text(tr('pick.range', {'from': '${pad(_config.openHour)}:00', 'to': '${pad(_config.lastHour)}:00'}),
+          Text(tr('pick.range', {'from': '${pad(minMin > _maxMinutes ? _config.lastHour : minMin ~/ 60)}:${pad(minMin > _maxMinutes ? 0 : minMin % 60)}', 'to': '${pad(_config.lastHour)}:00'}),
               style: const TextStyle(color: C.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
         ]),
         const SizedBox(height: 8),
@@ -327,10 +361,12 @@ class _GuestScreenState extends State<GuestScreen> {
             _AlarmUnit(value: pad(_minute), label: tr('pick.minutes'), onUp: () => _minuteStep(1), onDown: () => _minuteStep(-1), onTap: _pickTime),
           ]),
         ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final h in quick) _Chip('$h:00', active: _hour == h && _minute == 0, onTap: () => _setTime(h, 0)),
-        ]),
+        if (visibleQuick.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final h in visibleQuick) _Chip('$h:00', active: _hour == h && _minute == 0, onTap: () => _setTime(h, 0)),
+          ]),
+        ],
         if (_isPast) ...[
           const SizedBox(height: 12),
           _Alert(tr('alert.past', {'time': _time})),
@@ -424,7 +460,7 @@ class _BookingSheetState extends State<_BookingSheet> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t.displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                Text('${t.zone} · ${t.guestsText}',
+                Text('${t.zone} · ${t.guestsText}${t.priceText.isNotEmpty ? ' · ${t.priceText}' : ''}',
                     style: const TextStyle(color: C.muted, fontSize: 14)),
               ]),
             ),
@@ -471,7 +507,7 @@ class _BookingSheetState extends State<_BookingSheet> {
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => blocked || _busy ? null : _submit(),
-            decoration: InputDecoration(labelText: tr('form.phone'), hintText: '+7 900 000-00-00'),
+            decoration: InputDecoration(labelText: tr('form.phone'), hintText: '+996 700 000 000'),
           ),
           if (_err != null) ...[
             const SizedBox(height: 10),
@@ -708,12 +744,13 @@ class _Contacts extends StatelessWidget {
   const _Contacts(this.contacts);
   final List<Contact> contacts;
 
-  Future<void> _call(BuildContext context, String phone) async {
+  Future<void> _openWhatsApp(BuildContext context, String phone) async {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
     var ok = false;
     try {
-      ok = await launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^\d+]'), '')));
+      ok = await launchUrl(Uri.parse('https://wa.me/$digits'), mode: LaunchMode.externalApplication);
     } catch (_) {
-      // звонить нечем (планшет) — просто покажем номер
+      // не удалось открыть WhatsApp — покажем номер
     }
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(phone)));
@@ -733,20 +770,20 @@ class _Contacts extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: C.line)),
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
-                onTap: () => _call(context, c.phone),
+                onTap: () => _openWhatsApp(context, c.phone),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Row(children: [
                     const CircleAvatar(
                       radius: 17,
-                      backgroundColor: C.goldSoft,
-                      child: Icon(Icons.phone_rounded, size: 18, color: C.goldDark),
+                      backgroundColor: Color(0x2625D366),
+                      child: Icon(Icons.chat_rounded, size: 18, color: Color(0xFF25D366)),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(c.phone, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                        Text(c.name, style: const TextStyle(color: C.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        Text('${c.name} · WhatsApp', style: const TextStyle(color: C.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
                       ]),
                     ),
                   ]),
@@ -754,6 +791,45 @@ class _Contacts extends StatelessWidget {
               ),
             ),
           ],
+        ]),
+      );
+}
+
+class _LocationCard extends StatelessWidget {
+  const _LocationCard();
+
+  Future<void> _openMap(BuildContext context) async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=%D0%91%D0%B0%D0%B7%D0%B0+%D0%BE%D1%82%D0%B4%D1%8B%D1%85%D0%B0+%D0%A4%D0%BE%D1%80%D0%B5%D0%BB%D1%8C+%D0%A2%D0%B0%D1%88-%D0%94%D0%BE%D0%B1%D0%BE',
+    );
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Село Таш-Добо, улица Центральная, 1а')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => BronCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.location_on_outlined, color: C.gold),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Как добраться', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                Text('Село Таш-Добо, улица Центральная, 1а', style: TextStyle(color: C.muted, fontSize: 13)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => _openMap(context),
+            icon: const Icon(Icons.map_outlined, size: 18),
+            label: const Text('Открыть в Google Картах'),
+          ),
         ]),
       );
 }

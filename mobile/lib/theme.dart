@@ -132,13 +132,14 @@ class LegendDot extends StatelessWidget {
 }
 
 class Legend extends StatelessWidget {
-  const Legend({super.key});
+  const Legend({super.key, this.guestMode = false});
+  final bool guestMode;
 
   @override
   Widget build(BuildContext context) => Wrap(spacing: 14, runSpacing: 6, children: [
         LegendDot(C.free2, tr('state.free')),
         LegendDot(C.booked, tr('state.booked')),
-        LegendDot(C.seated, tr('state.seated')),
+        if (!guestMode) LegendDot(C.seated, tr('state.seated')),
       ]);
 }
 

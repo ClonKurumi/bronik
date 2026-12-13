@@ -28,14 +28,19 @@ class AdminScreen extends StatefulWidget {
 class _AdminScreenState extends State<AdminScreen> {
   Restaurant? _r;
   List<TableStatus> _states = [];
+  List<Booking> _todayBookings = [];
   List<Booking> _bookings = [];
   String? _selectedId;
+  String? _selectedBookingId;
+  String _histDate = todayStr();
   _Tab _tab = _Tab.all;
   String? _error;
   DateTime _now = DateTime.now();
   LiveUpdates? _live;
   Timer? _minuteTimer;
   final _panelKey = GlobalKey();
+
+  String _shiftDate(int days) => todayStr(DateTime.now().add(Duration(days: days)));
 
   @override
   void initState() {
@@ -76,15 +81,23 @@ class _AdminScreenState extends State<AdminScreen> {
   Future<void> _load() async {
     final r = _r;
     if (r == null) return;
+    final today = todayStr();
     try {
-      final res = await Future.wait([
+      final futures = <Future<dynamic>>[
         Api.I.get('/api/tables?restaurant=${r.id}'), // без даты — значит «сейчас»
-        Api.I.get('/api/bookings?restaurant=${r.id}&date=${todayStr()}'),
-      ]);
+        Api.I.get('/api/bookings?restaurant=${r.id}&date=$today'),
+        if (_histDate != today) Api.I.get('/api/bookings?restaurant=${r.id}&date=$_histDate'),
+      ];
+      final res = await Future.wait(futures);
       if (!mounted) return;
+      final todayList = ((res[1] as Map)['bookings'] as List).map((e) => Booking.fromJson(e as Map<String, dynamic>)).toList();
+      final histList = _histDate == today
+          ? todayList
+          : ((res[2] as Map)['bookings'] as List).map((e) => Booking.fromJson(e as Map<String, dynamic>)).toList();
       setState(() {
         _states = ((res[0] as Map)['tables'] as List).map((e) => TableStatus.fromJson(e as Map<String, dynamic>)).toList();
-        _bookings = ((res[1] as Map)['bookings'] as List).map((e) => Booking.fromJson(e as Map<String, dynamic>)).toList();
+        _todayBookings = todayList;
+        _bookings = histList;
         _now = DateTime.now();
         _error = null;
       });
@@ -93,6 +106,23 @@ class _AdminScreenState extends State<AdminScreen> {
     } catch (e) {
       if (mounted) _snack(e.toString());
     }
+  }
+
+  void _setHistDate(String d) {
+    setState(() => _histDate = d);
+    _load();
+  }
+
+  Future<void> _pickHistDate() async {
+    final now = DateTime.now();
+    final initial = _histDate == 'all' ? now : parseDate(_histDate);
+    final d = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 2),
+    );
+    if (d != null) _setHistDate(todayStr(d));
   }
 
   void _toLogin(String msg) {
@@ -125,8 +155,11 @@ class _AdminScreenState extends State<AdminScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  void _select(String tableId, {bool scroll = false}) {
-    setState(() => _selectedId = tableId);
+  void _select(String tableId, {String? bookingId, bool scroll = false}) {
+    setState(() {
+      _selectedId = tableId;
+      _selectedBookingId = bookingId;
+    });
     if (scroll) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final ctx = _panelKey.currentContext;
@@ -217,8 +250,50 @@ class _AdminScreenState extends State<AdminScreen> {
       const SizedBox(height: 16),
       BronCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('admin.today'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: Text(
+                _histDate == 'all'
+                    ? 'История броней'
+                    : _histDate == todayStr()
+                        ? tr('admin.today')
+                        : 'Брони · ${formatDate(_histDate)}',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Выбрать дату',
+              onPressed: _pickHistDate,
+              icon: const Icon(Icons.calendar_today_outlined, size: 20),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final (label, val) in [
+                ('Вчера', _shiftDate(-1)),
+                ('Сегодня', todayStr()),
+                ('Завтра', _shiftDate(1)),
+                ('Все даты', 'all'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(label),
+                    selected: _histDate == val,
+                    showCheckmark: false,
+                    selectedColor: C.gold,
+                    labelStyle: TextStyle(fontWeight: FontWeight.w700, color: _histDate == val ? const Color(0xFF2A1D05) : C.ink2),
+                    backgroundColor: C.surface2,
+                    side: BorderSide(color: _histDate == val ? C.gold : C.line),
+                    shape: const StadiumBorder(),
+                    onSelected: (_) => _setHistDate(val),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
@@ -247,9 +322,13 @@ class _AdminScreenState extends State<AdminScreen> {
             )
           else
             for (final b in list)
-              _BookingRow(b,
-                  place: r.tables.where((t) => t.id == b.tableId).firstOrNull?.displayName ?? tr('table', {'id': b.tableId}),
-                  onTap: () => _select(b.tableId, scroll: true)),
+              _BookingRow(
+                b,
+                showDate: _histDate == 'all',
+                place: r.tables.where((t) => t.id == b.tableId).firstOrNull?.displayName ?? tr('table', {'id': b.tableId}),
+                onTap: () => _select(b.tableId, bookingId: b.id, scroll: true),
+                onAct: (act) => _run(() => Api.I.patch('/api/bookings/${b.id}', {'status': act}), _actMsg(act)),
+              ),
         ]),
       ),
     ]);
@@ -267,13 +346,15 @@ class _AdminScreenState extends State<AdminScreen> {
         ]),
       );
     }
-    final b = _bookings.where((x) => x.id == s.bookingId).firstOrNull;
+    final picked = _selectedBookingId == null ? null : _bookings.where((x) => x.id == _selectedBookingId).firstOrNull;
+    final b = picked ?? _todayBookings.where((x) => x.id == s.bookingId).firstOrNull;
     return _TablePanel(
-      key: ValueKey('${t.id}-${s.state}-${s.bookingId}'),
+      key: ValueKey('${t.id}-${s.state}-${s.bookingId}-${b?.id}-${b?.status}'),
       restaurant: r,
       table: t,
       status: s,
       booking: b,
+      pickedActive: picked != null && (picked.status == 'booked' || picked.status == 'seated'),
       onRun: _run,
     );
   }
@@ -286,12 +367,14 @@ class _TablePanel extends StatefulWidget {
     required this.table,
     required this.status,
     required this.booking,
+    this.pickedActive = false,
     required this.onRun,
   });
   final Restaurant restaurant;
   final HallTable table;
   final TableStatus status;
   final Booking? booking;
+  final bool pickedActive;
   final Future<void> Function(Future<dynamic> Function() fn, String msg) onRun;
 
   @override
@@ -308,18 +391,21 @@ class _TablePanelState extends State<_TablePanel> {
     if (mounted) setState(() => _busy = false);
   }
 
-  void _patch(String act) => _do(() => Api.I.patch('/api/bookings/${widget.booking!.id}', {'status': act}), _actMsg(act));
+  void _patch(String id, String act) => _do(() => Api.I.patch('/api/bookings/$id', {'status': act}), _actMsg(act));
 
   @override
   Widget build(BuildContext context) {
     final t = widget.table, s = widget.status, b = widget.booking;
+    final effectiveState = widget.pickedActive && b != null ? parseState(b.status) : s.state;
+    final actionId = b?.id ?? s.bookingId;
     final children = <Widget>[
       Row(children: [
         Expanded(child: Text(t.displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
-        _StateBadge(s.state),
+        _StateBadge(effectiveState),
       ]),
       const SizedBox(height: 2),
-      Text('${t.zone} · ${t.seatsText}', style: const TextStyle(color: C.muted, fontSize: 14)),
+      Text('${t.zone} · ${t.seatsText}${t.priceText.isNotEmpty ? ' · ${t.priceText}' : ''}',
+          style: const TextStyle(color: C.muted, fontSize: 14)),
       const SizedBox(height: 14),
     ];
 
@@ -337,7 +423,7 @@ class _TablePanelState extends State<_TablePanel> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(b.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-              Text('${b.time} · ${guestsShort(b.guests)}${b.phone.isNotEmpty ? ' · ${b.phone}' : ''}',
+              Text('${formatDate(b.date)} · ${b.time} · ${guestsShort(b.guests)}${b.phone.isNotEmpty ? ' · ${b.phone}' : ''}',
                   style: const TextStyle(color: C.muted, fontSize: 13)),
             ]),
           ),
@@ -346,14 +432,14 @@ class _TablePanelState extends State<_TablePanel> {
       children.add(const SizedBox(height: 14));
     }
 
-    if (s.state == TState.seated) {
+    if (effectiveState == TState.seated) {
       final iso = b?.seatedAt ?? s.seatedAt ?? b?.createdAt;
       final ms = parseSeatedMs(iso, b?.date, b?.time) ?? DateTime.now().millisecondsSinceEpoch;
       children.add(_SeatedTimer(seatedMs: ms));
       children.add(const SizedBox(height: 14));
     }
 
-    if (s.state == TState.free) {
+    if (effectiveState == TState.free) {
       children.add(Row(children: [
         Expanded(
           child: Ui.stepper(trn('n.guestsShort', _walkin),
@@ -373,29 +459,29 @@ class _TablePanelState extends State<_TablePanel> {
           ),
         ),
       ]));
-    } else if (b != null && s.state == TState.booked) {
+    } else if (actionId != null && effectiveState == TState.booked) {
       children.addAll([
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: C.seated),
-          onPressed: _busy ? null : () => _patch('seated'),
+          onPressed: _busy ? null : () => _patch(actionId, 'seated'),
           child: Text(tr('admin.arrived')),
         ),
         const SizedBox(height: 8),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: C.bookedSoft, foregroundColor: C.booked2),
-          onPressed: _busy ? null : () => _patch('cancelled'),
+          onPressed: _busy ? null : () => _patch(actionId, 'cancelled'),
           child: Text(tr('admin.cancel')),
         ),
       ]);
-    } else if (b != null) {
-      children.add(FilledButton(onPressed: _busy ? null : () => _patch('done'), child: Text(tr('admin.free'))));
+    } else if (actionId != null) {
+      children.add(FilledButton(onPressed: _busy ? null : () => _patch(actionId, 'done'), child: Text(tr('admin.free'))));
     }
 
     return BronCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children));
   }
 }
 
-/// Таймер «сколько гости сидят», тикает раз в секунду.
+/// Таймер «сколько гости сидят», тикает раз в секунду (без лимита по времени).
 class _SeatedTimer extends StatefulWidget {
   const _SeatedTimer({required this.seatedMs});
   final int seatedMs;
@@ -422,7 +508,6 @@ class _SeatedTimerState extends State<_SeatedTimer> {
   @override
   Widget build(BuildContext context) {
     final st = SeatingStats(widget.seatedMs);
-    final color = st.isOverLimit ? C.booked2 : st.isWarning ? C.goldDark : C.seated2;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: C.seatedSoft, borderRadius: BorderRadius.circular(14)),
@@ -439,20 +524,9 @@ class _SeatedTimerState extends State<_SeatedTimer> {
         const SizedBox(height: 10),
         Center(
           child: Text(st.timerDigits,
-              style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: color, fontFeatures: const [FontFeature.tabularFigures()])),
+              style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: C.seated2, fontFeatures: [FontFeature.tabularFigures()])),
         ),
         Center(child: Text(tr('admin.atTable'), style: const TextStyle(color: C.muted, fontSize: 12.5))),
-        const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(value: st.progress, minHeight: 8, color: color, backgroundColor: Colors.white),
-        ),
-        const SizedBox(height: 6),
-        Row(children: [
-          Text(tr('admin.limit'), style: const TextStyle(color: C.muted, fontSize: 12.5)),
-          const Spacer(),
-          Text(st.remainingText, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12.5)),
-        ]),
       ]),
     );
   }
@@ -516,10 +590,12 @@ class _Badge extends StatelessWidget {
 }
 
 class _BookingRow extends StatelessWidget {
-  const _BookingRow(this.b, {required this.place, required this.onTap});
+  const _BookingRow(this.b, {required this.place, this.showDate = false, required this.onTap, required this.onAct});
   final Booking b;
   final String place;
+  final bool showDate;
   final VoidCallback onTap;
+  final void Function(String act) onAct;
 
   @override
   Widget build(BuildContext context) {
@@ -536,24 +612,70 @@ class _BookingRow extends StatelessWidget {
         seated = tr('admin.chipSeated', {'time': st.seatedTimeStr, 'elapsed': st.elapsedFormatted});
       }
     }
+    final datePrefix = showDate ? '${formatDate(b.date)} · ' : '';
+    final phonePart = b.phone.isNotEmpty ? ' · ${b.phone}' : '';
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(children: [
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 52, child: Text(b.time, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(b.name, style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
-              Text('$place · ${guestsShort(b.guests)}', style: const TextStyle(color: C.muted, fontSize: 13)),
+              Text('$datePrefix$place · ${guestsShort(b.guests)}$phonePart', style: const TextStyle(color: C.muted, fontSize: 12.5)),
               if (seated != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Text('⏱ $seated', style: const TextStyle(color: C.seated2, fontSize: 12.5, fontWeight: FontWeight.w600)),
                 ),
+              if (b.status == 'booked')
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(spacing: 6, runSpacing: 6, children: [
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: C.seated,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                      onPressed: () => onAct('seated'),
+                      child: Text(tr('admin.seat')),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: C.bookedSoft,
+                        foregroundColor: C.booked2,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                      onPressed: () => onAct('cancelled'),
+                      child: Text(tr('admin.cancel')),
+                    ),
+                  ]),
+                )
+              else if (b.status == 'seated')
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                    onPressed: () => onAct('done'),
+                    child: Text(tr('admin.free')),
+                  ),
+                ),
             ]),
           ),
+          const SizedBox(width: 6),
           _Badge(_statusLabel(b.status), bg, fg),
         ]),
       ),

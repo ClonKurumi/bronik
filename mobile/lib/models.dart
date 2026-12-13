@@ -25,7 +25,9 @@ class HallTable {
         name = _s(j['name']),
         minSeats = (j['minSeats'] as num?)?.toInt(),
         negotiable = j['negotiable'] == true,
-        chairs = j['chairs'] != false;
+        chairs = j['chairs'] != false,
+        price = (j['price'] as num?)?.toInt(),
+        priceUnit = _s(j['priceUnit']);
 
   final String id;
   final String shape; // round | rect
@@ -35,7 +37,12 @@ class HallTable {
   final String? name;
   final int? minSeats;
   final bool negotiable, chairs;
+  final int? price;
+  final String? priceUnit;
   bool get round => shape == 'round';
+
+  /// Стоимость места («500 сом/день», «200 сом/ч») или пустая строка.
+  String get priceText => price != null ? '$price ${priceUnit ?? 'сом'}' : '';
 
   /// «Соруу 1», «Пирс» — или «Стол S1», если названия нет.
   String get displayName => name ?? tr('table', {'id': id});
@@ -126,6 +133,12 @@ class TableStatus {
       : state = TState.free,
         bookingId = null,
         bookedFrom = null,
+        seatedAt = null;
+  TableStatus.asBooked(TableStatus src)
+      : id = src.id,
+        state = TState.booked,
+        bookingId = src.bookingId,
+        bookedFrom = src.bookedFrom,
         seatedAt = null;
 
   final String id;

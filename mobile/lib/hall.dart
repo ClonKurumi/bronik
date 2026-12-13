@@ -1,14 +1,14 @@
 // Схема зала — повторяет renderHall() из src/client/hall.ts.
-// Координаты столов — в системе 800×520 (как SVG на сайте), поля по 14 с каждой стороны.
+// Координаты столов — в системе 2100×540 (как SVG на сайте), поля по 14 с каждой стороны.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'i18n.dart';
 import 'models.dart';
 import 'theme.dart';
 
-const _vbX = -14.0, _vbY = -14.0, _vbW = 828.0, _vbH = 548.0;
+const _mapW = 2100.0, _mapH = 540.0;
+const _vbX = -14.0, _vbY = -14.0, _vbW = 2128.0, _vbH = 568.0;
 
 class HallView extends StatefulWidget {
   const HallView({
@@ -61,52 +61,35 @@ class _HallViewState extends State<HallView> {
   @override
   Widget build(BuildContext context) {
     final byId = {for (final s in widget.states) s.id: s};
-    return Stack(children: [
-      AspectRatio(
-        aspectRatio: _vbW / _vbH,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: InteractiveViewer(
-            transformationController: _tc,
-            minScale: 1,
-            maxScale: 3,
-            // пока зал не увеличен, свайп прокручивает страницу
-            panEnabled: _zoomed,
-            child: LayoutBuilder(builder: (context, c) {
-              final k = c.maxWidth / _vbW;
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: widget.onSelect == null
-                    ? null
-                    : (d) {
-                        final t = _hit(d.localPosition / k + const Offset(_vbX, _vbY));
-                        if (t != null) widget.onSelect!(t);
-                      },
-                child: CustomPaint(
-                  size: Size(c.maxWidth, c.maxHeight),
-                  painter: _HallPainter(widget.restaurant, byId, widget.selected),
-                ),
-              );
-            }),
-          ),
-        ),
-      ),
-      if (_zoomed)
-        Positioned(
-          right: 6,
-          top: 6,
-          child: Material(
-            color: C.surface,
-            shape: const CircleBorder(side: BorderSide(color: C.line)),
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              tooltip: tr('app.zoomOut'),
-              icon: const Icon(Icons.zoom_out_map, size: 20),
-              onPressed: () => _tc.value = Matrix4.identity(),
+    const canvasH = 310.0;
+    const canvasW = canvasH * (_vbW / _vbH);
+    const k = canvasW / _vbW;
+    return SizedBox(
+      height: canvasH,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: canvasW,
+            height: canvasH,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: widget.onSelect == null
+                  ? null
+                  : (d) {
+                      final t = _hit(d.localPosition / k + const Offset(_vbX, _vbY));
+                      if (t != null) widget.onSelect!(t);
+                    },
+              child: CustomPaint(
+                size: const Size(canvasW, canvasH),
+                painter: _HallPainter(widget.restaurant, byId, widget.selected),
+              ),
             ),
           ),
         ),
-    ]);
+      ),
+    );
   }
 }
 
@@ -123,13 +106,13 @@ class _HallPainter extends CustomPainter {
     canvas.translate(-_vbX, -_vbY);
 
     // пол, точки, стены
-    final floor = RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 800, 520), const Radius.circular(16));
+    final floor = RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, _mapW, _mapH), const Radius.circular(16));
     canvas.drawRRect(floor, Paint()..color = C.floor);
     canvas.save();
     canvas.clipRRect(floor);
     final dot = Paint()..color = C.floorDot;
-    for (double y = 2; y < 520; y += 22) {
-      for (double x = 2; x < 800; x += 22) {
+    for (double y = 2; y < _mapH; y += 22) {
+      for (double x = 2; x < _mapW; x += 22) {
         canvas.drawCircle(Offset(x, y), 1.3, dot);
       }
     }
@@ -208,7 +191,7 @@ class _HallPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
       ..color = chairStroke;
-    final n = t.chairs ? t.seats : 0;
+    final n = t.chairs ? math.min(t.seats, 8) : 0;
     if (t.round) {
       for (var i = 0; i < n; i++) {
         final a = math.pi * 2 * i / n - math.pi / 2;
@@ -273,7 +256,7 @@ class _HallPainter extends CustomPainter {
     // подписи
     final color = sel ? const Color(0xFF2A1D05) : s.state == TState.free ? C.freeText : Colors.white;
     final small = t.round && t.r < 30;
-    _text(canvas, t.name ?? t.id, t.x, t.y + (small ? 5 : -1), TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w800));
+    _text(canvas, t.name ?? t.id, t.x, t.y + (small ? 5 : -1), TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w800));
     if (!small) {
       _text(canvas, t.seatsText, t.x, t.y + 15,
           TextStyle(color: color.withValues(alpha: 0.85), fontSize: 10.5, fontWeight: FontWeight.w600));
