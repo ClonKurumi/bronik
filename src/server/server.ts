@@ -277,6 +277,10 @@ async function api(req: Req, res: Res, url: URL): Promise<void> {
     return sendJson(res, 200, { ok: true });
   }
 
+  if (req.method === 'GET' && p === '/api/health') {
+    return sendJson(res, 200, { ok: true, db: isSupabaseEnabled() ? 'supabase' : 'json' });
+  }
+
   if (req.method === 'GET' && p === '/api/restaurants') {
     return sendJson(res, 200, {
       restaurants: restaurants.map((r) => localizeRestaurant(r, lang)),
